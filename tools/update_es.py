@@ -1,6 +1,7 @@
 """Descarga las estaciones de servicio de España con sus precios del día (Ministerio para la
 Transición Ecológica, Geoportal de Gasolineras) y genera estaciones-ES.json para la app.
 Lo ejecuta GitHub Actions todas las mañanas. Solo usa la biblioteca estándar de Python."""
+import time
 import json, ssl, sys, unicodedata, urllib.request, datetime
 
 URL = "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/"
@@ -94,11 +95,37 @@ def fetch():
                     errors.append(f"cadena completa: {e2}")
     raise RuntimeError(" | ".join(errors))
 
+def fetch_retry(waits=(0, 60, 300, 900)):
+    """El servicio del Ministerio a veces se cae un rato (503, conexión cortada): reintentar con esperas."""
+    last = None
+    for i, w in enumerate(waits):
+        if w:
+            print(f"Reintento {i} en {w // 60 or w} {'min' if w >= 60 else 's'}…", flush=True)
+            time.sleep(w)
+        try:
+            return fetch()
+        except Exception as e:
+            last = e
+            print(f"Intento {i + 1} falló: {e}", flush=True)
+    raise last
+
+def days_old(out):
+    try:
+        with open(out, encoding="utf-8") as f:
+            v = json.load(f).get("version", "")
+        return (datetime.date.today() - datetime.date.fromisoformat(v)).days
+    except Exception:
+        return 999
+
 def main(out):
     try:
-        raw = fetch().decode("utf-8-sig")
-    except Exception as e:  # el error queda visible como anotación en GitHub
-        print(f"::error::No se pudo descargar: {type(e).__name__}: {e}")
+        raw = fetch_retry().decode("utf-8-sig")
+    except Exception as e:
+        age = days_old(out)
+        if age <= 3:  # caída pasajera del Ministerio: se conservan los datos de ayer y no se marca como error
+            print(f"::warning::El servicio del Ministerio no respondió ({type(e).__name__}: {e}). Se mantienen los datos de hace {age} día(s).")
+            return
+        print(f"::error::No se pudo descargar hace {age} días: {type(e).__name__}: {e}")
         raise
     data = json.loads(raw)
     lista = data.get("ListaEESSPrecio") or []
