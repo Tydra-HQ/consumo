@@ -75,9 +75,10 @@ function endTrip(keep) {
   if (keep && t.km >= 0.3) {
     t.kind = guessKind(t);
     t.include = t.kind === 'auto'; // los viajes que parecen en auto cuentan; el resto, no (se puede cambiar)
+    tripVsp(t);
     db.trips.unshift(t); db.trips = db.trips.slice(0, 500);
-    db.trips.forEach((x, i) => { if (i >= 30 && x.track) delete x.track; }); // el recorrido detallado se guarda para los últimos 30 viajes
-    save();
+    db.trips.forEach((x, i) => { if (i >= 30 && x.track) { tripVsp(x); delete x.track; } }); // el recorrido detallado se guarda para los últimos 30 viajes
+    save(); if (typeof cloudSoon === 'function') cloudSoon();
     toast(`Viaje guardado: ${fmt(t.km, 1)} km.`);
   }
   if (cfg().mode === 'manual') stopWatch();
@@ -270,12 +271,16 @@ function vspRef() {
   _ref = sres.km / sres.liters;
   return _ref;
 }
+// Litros del modelo instantáneo × referencia (no depende de tu rendimiento): se guarda en el viaje
+// para poder estimar aunque el recorrido ya no esté (viajes viejos o vistos desde otro dispositivo)
+function tripVsp(t) {
+  if (t.vsp == null && t.track && t.track.length > 3) { const s = trackSeries(t.track), ref = vspRef(); if (s.liters > 0 && ref) t.vsp = +(s.liters * ref).toFixed(4); }
+  return t.vsp;
+}
 function rawLiters(t) {
   const K = baseK();
-  if (t.track && t.track.length > 3) { // con recorrido: modelo instantáneo
-    const s = trackSeries(t.track), ref = vspRef();
-    if (s.liters > 0 && ref) return s.liters * ref / K;
-  }
+  const v = tripVsp(t);
+  if (v) return v / K;
   const hwyNormal = Math.max(0, t.hwyKm - (t.over120Km || 0));
   let l = t.cityKm / (K * 0.8) + t.aveKm / K + hwyNormal / (K * 1.12) + (t.over120Km || 0) / (K * 0.9) + t.idleSec / 3600 * 0.8;
   const ev = t.km ? (t.hardStarts + t.hardAccel + t.hardBrakes) / t.km * 100 : 0;
@@ -389,9 +394,12 @@ function heroChart(list, segs, curLoad, curEst) {
   const now = Date.now(), ms = (iso) => new Date(iso).getTime();
   const tr = list.slice(0, 30).reverse().map((t) => ({ x: ms(t.start), v: estKml([t]) })).filter((p) => p.v && p.v > 2 && p.v < 45);
   const ts = segs.slice(-5).map((g) => ({ a: ms(g.fromDate), b: ms(g.date), v: g.kml }));
-  let from = Math.min(tr.length ? tr[0].x : now, ts.length ? ts[0].a : now);
+  // El eje arranca con los viajes (no con los tanques viejos): así los viajes no quedan apretados al final.
+  // Se deja un margen antes del tanque actual para que se vea el último tanque medido.
+  const first = tr.length ? tr[0].x : now, curStart = curLoad ? ms(curLoad.date) : first;
+  let from = Math.min(first, curStart);
+  from -= Math.max(3 * 864e5, (now - from) * 0.25);
   from = Math.max(from, now - 120 * 864e5);
-  if (now - from < 864e5) from = now - 864e5;
   const cur = curLoad && curEst ? { a: Math.max(from, ms(curLoad.date)), b: now, v: curEst } : null;
   const vals = tr.map((p) => p.v).concat(ts.filter((g) => g.b > from).map((g) => g.v), cur ? [cur.v] : []);
   if (vals.length < 2) return '';
@@ -439,9 +447,9 @@ function renderTripDetail() {
       <label class="row center gap10 xs" style="cursor:pointer"><input type="checkbox" id="t-inc" ${t.include ? 'checked' : ''} style="width:20px;height:20px;accent-color:#0B6E5A"> Manejé yo este auto (contar en la evaluación)</label>
       <button class="link left" id="t-del" style="padding:0;min-height:36px;color:#B3261E">Borrar viaje</button></div>`;
   const bindCtl = () => {
-    $('#t-inc').onchange = (ev) => { t.include = ev.target.checked; save(); };
+    $('#t-inc').onchange = (ev) => { t.include = ev.target.checked; t.up = false; save(); cloudSoon(); };
     $('#t-del').onclick = () => sheet('¿Borrar este viaje?', '<p class="muted small" style="margin:0">No se puede deshacer.</p>',
-      [{ label: 'Borrar', primary: true, run: () => { db.trips = db.trips.filter((x) => x.id !== t.id); save(); go('trips'); } }, { label: 'Cancelar' }]);
+      [{ label: 'Borrar', primary: true, run: () => { db.trips = db.trips.filter((x) => x.id !== t.id); (db.tripTomb = db.tripTomb || []).push(t.id); save(); cloudSoon(); go('trips'); } }, { label: 'Cancelar' }]);
   };
   if (!t.track || t.track.length < 4) {
     const e = t.kind === 'auto' ? estKml([t]) : null, d0 = new Date(t.start);

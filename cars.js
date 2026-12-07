@@ -2,7 +2,7 @@
    El auto activo usa los campos de siempre (db.car, db.loads, db.trips, carId…); los demás quedan en db.garage. */
 'use strict';
 
-const CAR_FIELDS = ['car', 'loads', 'trips', 'carId', 'dirty', 'tombstones', 'lastPull', 'carDirty', 'shareStats', 'carMeta'];
+const CAR_FIELDS = ['car', 'loads', 'trips', 'carId', 'dirty', 'tombstones', 'lastPull', 'tripPull', 'tripTomb', 'carDirty', 'shareStats', 'carMeta'];
 const KIND_LABEL = { own: 'Propio', rental: 'Alquilado', lent: 'Prestado', shared: 'Compartido' };
 const carName = (c) => [c.brand, c.model, c.year].filter(Boolean).join(' ') || 'Auto sin nombre';
 const newCarKey = () => 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);

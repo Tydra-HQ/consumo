@@ -102,6 +102,41 @@ function adoptCar(car, clear) {
   if (clear) { db.loads = []; db.dirty = []; db.tombstones = []; }
 }
 
+const TRIP_SKIP = ['track', 't0', 'up'];
+function tripData(t) {
+  if (typeof tripVsp === 'function') tripVsp(t);
+  const d = {}; for (const k in t) if (!TRIP_SKIP.includes(k)) d[k] = t[k];
+  return d;
+}
+async function syncTrips(carId) {
+  if (!db.trips) db.trips = [];
+  const up = db.trips.filter((t) => !t.up);
+  for (let i = 0; i < up.length; i += 200) {
+    const part = up.slice(i, i + 200);
+    const { error } = await sb.from('trips').upsert(part.map((t) => ({ id: t.id, car_id: carId, data: tripData(t), deleted: false })));
+    if (error) throw error;
+    part.forEach((t) => { t.up = true; });
+  }
+  if (db.tripTomb && db.tripTomb.length) {
+    const { error } = await sb.from('trips').update({ deleted: true }).in('id', db.tripTomb).eq('car_id', carId);
+    if (error) throw error;
+    db.tripTomb = [];
+  }
+  let q = sb.from('trips').select('id, data, deleted, updated_at').eq('car_id', carId).order('updated_at').limit(1000);
+  if (db.tripPull) q = q.gt('updated_at', db.tripPull);
+  const { data: rows, error } = await q;
+  if (error) throw error;
+  let changed = false;
+  for (const r of rows || []) {
+    const i = db.trips.findIndex((t) => t.id === r.id);
+    if (r.deleted) { if (i >= 0) { db.trips.splice(i, 1); changed = true; } }
+    else if (i < 0) { db.trips.push(Object.assign({}, r.data, { up: true })); changed = true; }
+    else if (db.trips[i].up) { const track = db.trips[i].track; db.trips[i] = Object.assign({}, r.data, { up: true }); if (track) db.trips[i].track = track; changed = true; }
+    db.tripPull = r.updated_at;
+  }
+  if (changed) { db.trips.sort((a, b) => (a.start < b.start ? 1 : -1)); renderTabbars(); if (current === 'trips') renderTrips(); }
+}
+
 async function cloudSync() {
   if (!sb || !user || !navigator.onLine) return;
   if (syncing) { syncAgain = true; return; }
@@ -134,6 +169,8 @@ async function cloudSync() {
       else if (!db.dirty.includes(r.id)) { if (i >= 0) db.loads[i] = fromRow(r); else db.loads.push(fromRow(r)); }
       db.lastPull = r.updated_at;
     }
+    // 3b) Viajes: se sube solo el resumen (sin el recorrido, que queda en el teléfono)
+    await syncTrips(carId);
     // 4) Datos del auto y estadísticas para el ranking
     const sum = summary(segments());
     const carUpd = { avg_kml: sum.kml ? Math.round(sum.kml * 100) / 100 : null, km_measured: Math.round(sum.km) || null, share_stats: db.shareStats !== false };
