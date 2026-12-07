@@ -447,7 +447,8 @@ const T = [
   ["puntaje #/#","score #/#","pontuação #/#","score #/#","punteggio #/#","Bewertung #/#"],
   ["# arranques fuertes","# hard starts","# arrancadas fortes","# démarrages brusques","# partenze brusche","# starke Anfahrten"],
   ["# frenadas bruscas","# hard brakes","# frenadas bruscas","# freinages brusques","# frenate brusche","# starke Bremsungen"],
-  ["⚠ con pausas","⚠ with pauses","⚠ com pausas","⚠ avec pauses","⚠ con pause","⚠ mit Pausen"]
+  ["⚠ con pausas","⚠ with pauses","⚠ com pausas","⚠ avec pauses","⚠ con pause","⚠ mit Pausen"],
+  ["actual","current","atual","actuel","attuale","aktuell"]
 ];
 
 /* ---------- Motor ---------- */

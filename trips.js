@@ -389,30 +389,38 @@ function tripHero() {
     ${heroChart(list, segs, curLoad, curEst)}
     <div class="row gap12 hleg"><span><i style="background:#F2B85B"></i> Viajes (estimado)</span><span><i style="background:#fff"></i> Tanques (real)</span>${curEst ? '<span><i class="dash"></i> Tanque actual</span>' : ''}</div>`;
 }
-// Línea de los viajes (estimado) y escalones de los tanques (real) en el mismo eje de tiempo
+// Cada tanque es un tramo del gráfico: su línea horizontal (km/l real; el actual, estimado y punteado)
+// y debajo, repartidos a lo ancho, los viajes que se hicieron con ese combustible.
 function heroChart(list, segs, curLoad, curEst) {
-  const now = Date.now(), ms = (iso) => new Date(iso).getTime();
-  const tr = list.slice(0, 30).reverse().map((t) => ({ x: ms(t.start), v: estKml([t]) })).filter((p) => p.v && p.v > 2 && p.v < 45);
-  const ts = segs.slice(-5).map((g) => ({ a: ms(g.fromDate), b: ms(g.date), v: g.kml }));
-  // El eje arranca con los viajes (no con los tanques viejos): así los viajes no quedan apretados al final.
-  // Se deja un margen antes del tanque actual para que se vea el último tanque medido.
-  const first = tr.length ? tr[0].x : now, curStart = curLoad ? ms(curLoad.date) : first;
-  let from = Math.min(first, curStart);
-  from -= Math.max(3 * 864e5, (now - from) * 0.25);
-  from = Math.max(from, now - 120 * 864e5);
-  const cur = curLoad && curEst ? { a: Math.max(from, ms(curLoad.date)), b: now, v: curEst } : null;
-  const vals = tr.map((p) => p.v).concat(ts.filter((g) => g.b > from).map((g) => g.v), cur ? [cur.v] : []);
+  const groups = segs.slice(-4).map((g) => ({ from: g.fromDate, to: g.date, v: g.kml, real: true }));
+  if (curLoad) groups.push({ from: curLoad.date, to: '9999', v: curEst, real: false });
+  if (!groups.length) groups.push({ from: '0000', to: '9999', v: null, real: false });
+  groups.forEach((g) => {
+    g.trips = list.filter((t) => t.start >= g.from && t.start < g.to).reverse()
+      .map((t) => ({ t, v: estKml([t]) })).filter((p) => p.v && p.v > 2 && p.v < 45).slice(-15);
+  });
+  const vals = [];
+  groups.forEach((g) => { if (g.v) vals.push(g.v); g.trips.forEach((p) => vals.push(p.v)); });
   if (vals.length < 2) return '';
-  const W = 350, H = 118, L0 = 24, T = 8, B = 22;
-  let lo = Math.floor(Math.min(...vals) - 0.5), hi = Math.ceil(Math.max(...vals) + 0.5);
-  const x = (t) => (L0 + (Math.max(from, t) - from) / (now - from) * (W - L0 - 6)).toFixed(1), y = (v) => (T + (hi - v) / (hi - lo) * (H - T - B)).toFixed(1);
-  const steps = ts.filter((g) => g.b > from).map((g) => `<line x1="${x(g.a)}" x2="${x(g.b)}" y1="${y(g.v)}" y2="${y(g.v)}" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`).join('');
-  const curL = cur ? `<line x1="${x(cur.a)}" x2="${x(cur.b)}" y1="${y(cur.v)}" y2="${y(cur.v)}" stroke="#fff" stroke-width="2" stroke-dasharray="5 5" opacity=".85"/>` : '';
-  const line = tr.length > 1 ? `<polyline points="${tr.map((p) => x(p.x) + ',' + y(p.v)).join(' ')}" fill="none" stroke="#F2B85B" stroke-width="2" stroke-linejoin="round" opacity=".9"/>` : '';
-  const dots = tr.map((p) => `<circle cx="${x(p.x)}" cy="${y(p.v)}" r="3" fill="#F2B85B"/>`).join('');
+  const W = 350, H = 118, L0 = 24, R0 = 4, T = 8, B = 22, GAP = 8;
+  const lo = Math.floor(Math.min(...vals) - 0.5), hi = Math.ceil(Math.max(...vals) + 0.5);
+  const y = (v) => (T + (hi - v) / (hi - lo) * (H - T - B)).toFixed(1);
+  // Ancho de cada tramo según cuántos viajes tiene (los tanques sin viajes quedan angostos)
+  const wt = groups.map((g) => 1.5 + g.trips.length), tot = wt.reduce((a, b) => a + b, 0);
+  const usable = W - L0 - R0 - GAP * (groups.length - 1);
+  let x0 = L0, out = '';
+  groups.forEach((g, k) => {
+    const w = usable * wt[k] / tot, x1 = x0 + w;
+    if (k) out += `<line x1="${(x0 - GAP / 2).toFixed(1)}" x2="${(x0 - GAP / 2).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="rgba(255,255,255,.12)"/>`;
+    if (g.v) out += `<line x1="${x0.toFixed(1)}" x2="${x1.toFixed(1)}" y1="${y(g.v)}" y2="${y(g.v)}" stroke="#fff" stroke-width="${g.real ? 3 : 2}" stroke-linecap="round"${g.real ? '' : ' stroke-dasharray="5 5" opacity=".85"'}/>`;
+    const n = g.trips.length, px = (i) => (x0 + w * (i + 0.5) / n).toFixed(1);
+    if (n > 1) out += `<polyline points="${g.trips.map((p, i) => px(i) + ',' + y(p.v)).join(' ')}" fill="none" stroke="#F2B85B" stroke-width="2" stroke-linejoin="round" opacity=".9"/>`;
+    out += g.trips.map((p, i) => `<circle cx="${px(i)}" cy="${y(p.v)}" r="3" fill="#F2B85B"/>`).join('');
+    if (w > 34) out += `<text x="${((x0 + x1) / 2).toFixed(1)}" y="${H - 6}" font-size="9" fill="#CDE9E0" text-anchor="middle">${g.real ? shortDate(g.from) : 'actual'}</text>`;
+    x0 = x1 + GAP;
+  });
   const grid = [lo, hi].map((v) => `<line x1="${L0}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.15)"/><text x="${L0 - 4}" y="${+y(v) + 3}" font-size="9" fill="#CDE9E0" text-anchor="end">${v}</text>`).join('');
-  return `<svg class="hchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Consumo de los viajes y de los tanques">${grid}${steps}${curL}${line}${dots}
-    <text x="${L0}" y="${H - 3}" font-size="9" fill="#CDE9E0">${shortDate(new Date(from).toISOString())}</text><text x="${W}" y="${H - 3}" font-size="9" fill="#CDE9E0" text-anchor="end">${shortDate(new Date(now).toISOString())}</text></svg>`;
+  return `<svg class="hchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Consumo de cada tanque y de los viajes hechos con ese combustible">${grid}${out}</svg>`;
 }
 // Bloque "Últimos viajes" de Inicio (o la invitación a activar el modo viaje)
 function renderHomeTrips() {
