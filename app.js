@@ -329,7 +329,10 @@ function renderHome() {
   const segs = segments();
   const all = summary(segs);
   const hero = $('#hero');
-  if (segs.length) {
+  const th = typeof tripHero === 'function' ? tripHero() : null;
+  const withTrips = typeof renderHomeTrips === 'function' ? renderHomeTrips() : false;
+  if (th) hero.innerHTML = th;
+  else if (segs.length) {
     const last = segs[segs.length - 1];
     const diff = all.kml ? last.kml - all.kml : 0;
     const pts = segs.slice(-8).map((s) => s.kml);
@@ -358,7 +361,7 @@ function renderHome() {
 
   const segBy = Object.fromEntries(segs.map((s) => [s.fromId, s]));
   const inUse = currentTankId();
-  const recent = db.loads.slice().sort((a, b) => b.odo - a.odo).slice(0, 3);
+  const recent = db.loads.slice().sort((a, b) => b.odo - a.odo).slice(0, withTrips ? 2 : 3);
   $('#recent').innerHTML = recent.length ? recent.map((l) => loadRow(l, segBy[l.id], l.id === inUse)).join('')
     : '<div class="empty">Todavía no registraste cargas.</div>';
   if (typeof renderTripChip === 'function') renderTripChip();

@@ -322,3 +322,22 @@ select.field{appearance:auto}
 .next-inline svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .card.warn{background:#FFF6E5;border:1px solid #F2C46D}
 .warn-txt{color:#8A5A00}
+
+/* Inicio centrado en los viajes */
+.hero .hkpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px;padding-top:8px;border-top:1px solid rgba(255,255,255,.18)}
+.hero .hkpis b{font-family:'Outfit',sans-serif;font-size:19px;font-weight:700}
+.hero svg.hchart{width:100%;height:auto;margin-top:4px}
+.hleg{font-size:11px;color:#CDE9E0;flex-wrap:wrap}
+.hleg i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
+.hleg i.dash{background:repeating-linear-gradient(90deg,#fff 0 4px,transparent 4px 7px)}
+/* Viajes en tabla compacta */
+.trows{padding:2px 12px;gap:0}
+.trow{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 0;border:none;border-bottom:1px solid #EEF2EF;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.trow:last-child{border-bottom:none}
+.trow .t{font-size:14px;font-weight:600}
+.trow .s{font-size:12px;color:var(--muted,#5A6772)}
+.trow .v{font-family:'Outfit',sans-serif;font-weight:700;font-size:17px}
+.trow .v small{font-size:11px;font-weight:600}
+.trow .chev{width:16px;height:16px;fill:none;stroke:#9AA6AE;stroke-width:2;flex-shrink:0}
+.trow.trip-off{opacity:.55}
+.trow .tkm{font-weight:500;color:var(--muted,#5A6772);font-size:13px}

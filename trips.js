@@ -21,27 +21,24 @@ const cfg = () => db.tripCfg || (db.tripCfg = { on: false, mode: 'manual', senso
 function renderTripSettings() {
   const box = $('#trip-settings'); if (!box) return;
   const c = cfg();
-  const modes = [
-    ['manual', 'Manual', 'Tocás "Iniciar viaje" y "Terminar viaje".'],
-    ['auto', 'Automático con la app abierta', 'Detecta solo cuándo empezás y terminás de manejar, mientras la app está en pantalla.'],
-    ['charging', 'Automático solo si el teléfono carga', 'Igual que el anterior, pero solo con el teléfono enchufado (en el cargador del auto). Evita registrar Uber o bici.'],
-    ['always', 'Siempre, en segundo plano', 'Requiere la app de Android (próximamente).']
-  ];
+  const auto = c.mode === 'auto' || c.mode === 'charging';
   box.innerHTML = `
     <div class="row between center gap10">
-      <div class="col gap2"><span class="b6">Modo viaje</span><span class="muted xs">Registrar velocidad, tipo de vía, ralentí, arranques y frenadas para entender tu consumo.</span>
+      <div class="col gap2"><span class="b6">Modo viaje</span><span class="muted xs">Registrar velocidad, ralentí, arranques y frenadas para estimar el consumo de cada viaje.</span>
       <span class="xs b6 warn-txt">⚠ Solo registra mientras la app está en pantalla. Si pasás a otra app o se apaga la pantalla, ese tramo queda sin registrar.</span></div>
       <button class="toggle ${c.on ? 'on' : ''}" id="tg-trips" role="switch" aria-checked="${c.on}" aria-label="Registrar mis viajes"><span></span></button>
     </div>
     ${c.on ? `
-      <div class="col gap8" role="radiogroup" aria-label="Cómo registrar los viajes">
-        ${modes.map(([k, t, d]) => `<button class="opt ${c.mode === k ? 'sel' : ''}" data-mode="${k}" ${k === 'always' ? 'disabled style="opacity:.5"' : ''} role="radio" aria-checked="${c.mode === k}">
-          <span class="dot"></span><span class="col gap2"><span class="t" style="font-size:14px">${t}</span><span class="s" style="white-space:normal">${d}</span></span></button>`).join('')}
+      <div class="row between center gap10">
+        <div class="col gap2"><span class="b6 small">Arranque automático</span><span class="muted xs">Empieza y termina solo cuando manejás, mientras la app está en pantalla. El botón “Iniciar viaje” sigue disponible.</span></div>
+        <button class="toggle ${auto ? 'on' : ''}" id="tg-auto" role="switch" aria-checked="${auto}" aria-label="Arranque automático"><span></span></button>
       </div>
+      ${auto ? `<label class="row center gap10 xs muted" style="cursor:pointer"><input type="checkbox" id="tg-charging" ${c.mode === 'charging' ? 'checked' : ''} style="width:20px;height:20px;accent-color:#0B6E5A"> Solo si el teléfono está cargando (en el cargador del auto). Evita registrar Uber o bici.</label>` : ''}
       <label class="row center gap10 xs muted" style="cursor:pointer"><input type="checkbox" id="tg-sensor" ${c.sensor ? 'checked' : ''} style="width:20px;height:20px;accent-color:#0B6E5A"> Usar el sensor de movimiento (más preciso para arranques y frenadas; teléfono fijo en un soporte)</label>
       <span class="muted xs">El recorrido detallado queda solo en este teléfono. Mientras registra, la pantalla se mantiene encendida: conviene tener el teléfono cargando.</span>` : ''}`;
   $('#tg-trips').onclick = () => { c.on = !c.on; if (!c.on) stopTripEngine(true); save(); renderTripSettings(); applyTripMode(); renderTabbars(); };
-  box.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { if (b.disabled) return; c.mode = b.dataset.mode; save(); renderTripSettings(); applyTripMode(); });
+  const ta = $('#tg-auto'); if (ta) ta.onclick = () => { c.mode = auto ? 'manual' : 'auto'; save(); renderTripSettings(); applyTripMode(); };
+  const tc = $('#tg-charging'); if (tc) tc.onchange = () => { c.mode = tc.checked ? 'charging' : 'auto'; save(); applyTripMode(); };
   const sen = $('#tg-sensor'); if (sen) sen.onchange = () => { c.sensor = sen.checked; save(); if (trip) setMotion(c.sensor); };
 }
 
@@ -173,11 +170,11 @@ function renderTripChip() {
     const min = Math.round((Date.now() - new Date(trip.start)) / 60000);
     el.innerHTML = `<div class="trip-live"><span class="live-dot"></span><span class="grow col gap2"><span>Viaje en curso · ${fmt(trip.km, 1)} km · ${min} min</span><span class="xs muted">Dejá la app en pantalla mientras manejás</span></span><button class="btn2" id="trip-stop" style="height:40px;padding:0 14px">Terminar</button></div>`;
     $('#trip-stop').onclick = () => endTrip(true);
-  } else if (c.mode === 'manual') {
-    el.innerHTML = `<button class="trip-start" id="trip-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> Iniciar viaje</button>`;
-    $('#trip-go').onclick = () => beginTrip();
   } else {
-    el.innerHTML = `<div class="trip-live muted"><span class="live-dot"></span><span class="grow xs">Modo viaje automático: empieza solo cuando manejás${c.mode === 'charging' ? ' con el teléfono cargando' : ''}.</span></div>`;
+    const auto = c.mode === 'auto' || c.mode === 'charging';
+    el.innerHTML = `<button class="trip-start" id="trip-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> Iniciar viaje</button>` +
+      (auto ? `<span class="xs muted center-text" style="display:block;margin-top:4px">${c.mode === 'charging' ? 'Arranque automático activado: también empieza solo cuando manejás con el teléfono cargando.' : 'Arranque automático activado: también empieza solo cuando manejás.'}</span>` : '');
+    $('#trip-go').onclick = () => beginTrip();
   }
 }
 
@@ -219,9 +216,8 @@ function tankDrivingLine(seg) {
   if (!db.trips || !db.trips.length) return '';
   const s = aggregate(tripsInRange(seg.fromDate, seg.date));
   if (s.km < 5) return '';
-  const tot = s.cityKm + s.aveKm + s.hwyKm || 1;
   const e = estKml(tripsInRange(seg.fromDate, seg.date));
-  return `<span class="xs center-text" style="color:#CDE9E0">🚗 ${pct(s.hwyKm, tot)} % ruta · ${pct(s.cityKm, tot)} % ciudad · puntaje de manejo ${score(s) ?? '—'}/100${e ? `<br>Tus viajes estimaban ${fmt(e, 1)} km/l: ${diffTxt(e, seg.kml)} vs. el real` : ''}</span>`;
+  return `<span class="xs center-text" style="color:#CDE9E0">🚗 Puntaje de manejo ${score(s) ?? '—'}/100${e ? `<br>Tus viajes estimaban ${fmt(e, 1)} km/l: ${diffTxt(e, seg.kml)} vs. el real` : ''}</span>`;
 }
 
 /* ---------- Consumo estimado por viaje ----------
@@ -285,7 +281,12 @@ function rawLiters(t) {
   const ev = t.km ? (t.hardStarts + t.hardAccel + t.hardBrakes) / t.km * 100 : 0;
   return l * (1 + Math.min(0.10, ev * 0.005));
 }
+let _cal = null;
 function calibration() {
+  if (_cal && Date.now() - _cal.t < 1500) return _cal.v;
+  const v = calibrationNow(); _cal = { t: Date.now(), v }; return v;
+}
+function calibrationNow() {
   const ratios = [];
   for (const g of segments()) {
     const list = tripsInRange(g.fromDate, g.date), km = list.reduce((a, t) => a + t.km, 0);
@@ -324,49 +325,104 @@ function renderTrips() {
   const tanks = [];
   if (curLoad) tanks.push({ label: 'Tanque actual (en uso)', from: curLoad.date, to: '9999', kml: null });
   segs.slice(0, 6).forEach((g) => tanks.push({ label: `${esc(g.fromName)} · ${shortDate(g.fromDate)}`, from: g.fromDate, to: g.date, kml: g.kml }));
-  const tankHtml = tanks.map((tk) => {
+  const tankHtml = tanks.map((tk, i) => {
     const s = aggregate(tripsInRange(tk.from, tk.to));
     if (s.km < 1) return '';
-    const sc = score(s);
-    return `<div class="card col gap8">
-      <div class="row between center"><span class="b6 small">${tk.label}</span>${tk.kml ? `<span class="b6">${fmt(tk.kml, 1)} km/l</span>` : '<span class="muted xs">midiendo…</span>'}</div>
-      ${(() => { const e = estKml(tripsInRange(tk.from, tk.to)); if (!e) return '';
-        return tk.kml ? `<span class="small">Estimado por tus viajes: <b>${fmt(e, 1)} km/l</b> · real ${fmt(tk.kml, 1)} (${diffTxt(e, tk.kml)})</span>`
-          : `<span class="small">Estimado hasta ahora: <b>${fmt(e, 1)} km/l</b> · se compara en la próxima carga</span>`; })()}
-      ${bandBar(s)}
-      <div class="grid3">
-        <div class="col gap2"><span class="muted xs">Puntaje</span><span class="b6">${sc ?? '—'}/100</span></div>
-        <div class="col gap2"><span class="muted xs">Arranques fuertes</span><span class="b6">${s.hardStarts + s.hardAccel}</span></div>
-        <div class="col gap2"><span class="muted xs">Frenadas bruscas</span><span class="b6">${s.hardBrakes}</span></div>
-      </div>
-      <span class="muted xs">${fmt(s.km, 0)} km registrados · ${Math.round(s.idleSec / 60)} min detenido · máx. ${Math.round(s.maxKmh)} km/h</span>
-      ${tips(s).map((t) => `<span class="xs">💡 ${t}</span>`).join('')}
+    const sc = score(s), e = estKml(tripsInRange(tk.from, tk.to));
+    return `<div class="card col gap4">
+      <div class="row between center gap8"><span class="b6 small ellipsis">${tk.label}</span>${tk.kml ? `<span class="b6" style="flex-shrink:0">${fmt(tk.kml, 1)} km/l</span>` : '<span class="muted xs">midiendo…</span>'}</div>
+      ${e ? (tk.kml ? `<span class="small">Estimado por tus viajes: <b>${fmt(e, 1)} km/l</b> · real ${fmt(tk.kml, 1)} (${diffTxt(e, tk.kml)})</span>`
+        : `<span class="small">Estimado hasta ahora: <b>${fmt(e, 1)} km/l</b> · se compara en la próxima carga</span>`) : ''}
+      <span class="muted xs"><span>puntaje ${sc ?? '—'}/100</span> · <span>${s.hardStarts + s.hardAccel} arranques fuertes</span> · <span>${s.hardBrakes} frenadas bruscas</span> · <span>${fmt(s.km, 0)} km</span></span>
+      ${i === 0 ? tips(s).map((t) => `<span class="xs">💡 ${t}</span>`).join('') : ''}
     </div>`;
   }).join('');
+  const list = db.trips.slice(0, 80).map(tripRow).join('');
+  body.innerHTML = `<div class="row between baseline"><h2 class="h2">Viajes</h2><span class="muted xs">Tocá un viaje para ver el detalle</span></div><div class="card trows">${list}</div>` +
+    (tankHtml ? `<h2 class="h2">Por tanque</h2>${tankHtml}` : '');
+  bindTripRows(body);
+}
+const KIND_ICON = { bici: '🚲', 'a pie': '🚶' };
+const hhmm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+// Una fila (máx. dos líneas) por viaje; toda la fila abre el detalle
+function tripRow(t) {
+  const d = new Date(t.start), min = Math.max(1, Math.round((new Date(t.end) - d) / 60000));
+  const e = t.kind === 'auto' ? estKml([t]) : null, l = e ? t.km / e : null, ppl = recentPpl();
+  const sc = score(aggregate([t])), pause = t.track && gapsOf(t.track).length;
+  return `<button class="trow ${t.include ? '' : 'trip-off'}" data-topen="${t.id}">
+    <span class="col gap2 grow" style="min-width:0">
+      <span class="t ellipsis">${KIND_ICON[t.kind] ? KIND_ICON[t.kind] + ' ' : ''}<span>${shortDate(d.toISOString())}</span> · ${hhmm(d)}<span class="tkm"> · <span>${fmt(t.km, 1)} km</span> · <span>${min} min</span></span></span>
+      <span class="s ellipsis">${l ? `<span>${fmt(l, 1)} l</span> · ` : ''}${l && ppl ? money(l * ppl) + ' · ' : ''}<span>máx. ${Math.round(t.maxKmh)} km/h</span>${pause ? ' · <span>⚠ con pausas</span>' : ''}</span>
+    </span>
+    <span class="col gap2" style="align-items:flex-end;flex-shrink:0"><span class="v">${e ? fmt(e, 1) : '—'}<small> km/l</small></span><span class="xs muted">${t.include ? (sc != null ? `<span>${sc} pts</span>` : '') : '<span>no cuenta</span>'}</span></span>
+    <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+  </button>`;
+}
+function bindTripRows(root) {
+  root.querySelectorAll('[data-topen]').forEach((b) => b.onclick = () => { tripView = b.dataset.topen; go('trip'); });
+}
 
-  const kindLabel = { auto: '🚗 Auto', bici: '🚲 Bici', 'a pie': '🚶 A pie' };
-  const list = db.trips.slice(0, 60).map((t) => {
-    const d = new Date(t.start), min = Math.round((new Date(t.end) - d) / 60000);
-    const s = aggregate([t]);
-    return `<div class="card col gap8 ${t.include ? '' : 'trip-off'}">
-      <div class="row between center gap8">
-        <span class="col gap2"><span class="b6 small">${shortDate(d.toISOString())} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</span>
-        <span class="muted xs">${kindLabel[t.kind] || ''} · ${fmt(t.km, 1)} km · ${min} min · máx. ${Math.round(t.maxKmh)} km/h${t.track && gapsOf(t.track).length ? ' · ⚠ con pausas' : ''}</span></span>
-        <button class="del" data-tdel="${t.id}" aria-label="Borrar viaje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
-      </div>
-      ${(() => { if (t.kind !== 'auto') return ''; const e = estKml([t]); if (!e) return ''; const l = t.km / e, ppl = recentPpl();
-        return `<span class="small">Consumo estimado: <b>${fmt(e, 1)} km/l</b> · ${fmt(l, 1)} l${ppl ? ' · ' + money(l * ppl) : ''}${score(s) != null ? ' · puntaje ' + score(s) + '/100' : ''}</span>`; })()}
-      ${bandBar(s)}
-      ${t.track && t.track.length > 3 ? `<button class="link left" data-tview="${t.id}" style="padding:0;min-height:36px">Ver recorrido y consumo instantáneo ›</button>` : ''}
-      <label class="row center gap10 xs" style="cursor:pointer"><input type="checkbox" data-tinc="${t.id}" ${t.include ? 'checked' : ''} style="width:20px;height:20px;accent-color:#0B6E5A"> Manejé yo este auto (contar en la evaluación)</label>
-    </div>`;
-  }).join('');
-
-  body.innerHTML = (tankHtml ? `<h2 class="h2">Por tanque</h2>${tankHtml}` : '') + `<h2 class="h2">Viajes</h2>${list}`;
-  body.querySelectorAll('[data-tview]').forEach((b) => b.onclick = () => { tripView = b.dataset.tview; go('trip'); });
-  body.querySelectorAll('[data-tinc]').forEach((cb) => cb.onchange = () => { const t = db.trips.find((x) => x.id === cb.dataset.tinc); t.include = cb.checked; save(); renderTrips(); });
-  body.querySelectorAll('[data-tdel]').forEach((b) => b.onclick = () => sheet('¿Borrar este viaje?', '<p class="muted small" style="margin:0">No se puede deshacer.</p>',
-    [{ label: 'Borrar', primary: true, run: () => { db.trips = db.trips.filter((x) => x.id !== b.dataset.tdel); save(); renderTrips(); } }, { label: 'Cancelar' }]));
+/* ---------- Inicio: el consumo de los viajes, junto con el de los tanques ---------- */
+const autoTrips = () => (db.trips || []).filter((t) => t.include && t.kind === 'auto');
+function tripHero() {
+  const list = autoTrips();
+  if (!list.length) return null;
+  const last = list[0], e = estKml([last]), d = new Date(last.start);
+  const segs = segments(), lastSeg = segs[segs.length - 1];
+  const curLoad = db.loads.find((l) => l.id === currentTankId());
+  const curEst = curLoad ? estKml(tripsInRange(curLoad.date, '9999')) : null;
+  return `
+    <div class="row between center gap8"><span class="lbl">Último viaje</span><span class="lbl"><span>${shortDate(d.toISOString())}</span> · ${hhmm(d)}</span></div>
+    <div class="row baseline gap12" style="flex-wrap:wrap">
+      <div class="row baseline gap6"><span class="big">${e ? fmt(e, 1) : '—'}</span><span class="unit">km/l</span></div>
+      <span class="lbl"><span>${fmt(last.km, 1)} km</span>${e ? ` · <span>${fmt(last.km / e, 1)} l</span>` : ''}</span>
+    </div>
+    <div class="hkpis">
+      <div class="col gap2"><span class="lbl">Tanque actual</span><b>${curEst ? '≈ ' + fmt(curEst, 1) + ' km/l' : '—'}</b></div>
+      <div class="col gap2"><span class="lbl">Último tanque</span><b>${lastSeg ? fmt(lastSeg.kml, 1) + ' km/l' : '—'}</b></div>
+    </div>
+    ${heroChart(list, segs, curLoad, curEst)}
+    <div class="row gap12 hleg"><span><i style="background:#F2B85B"></i> Viajes (estimado)</span><span><i style="background:#fff"></i> Tanques (real)</span>${curEst ? '<span><i class="dash"></i> Tanque actual</span>' : ''}</div>`;
+}
+// Línea de los viajes (estimado) y escalones de los tanques (real) en el mismo eje de tiempo
+function heroChart(list, segs, curLoad, curEst) {
+  const now = Date.now(), ms = (iso) => new Date(iso).getTime();
+  const tr = list.slice(0, 30).reverse().map((t) => ({ x: ms(t.start), v: estKml([t]) })).filter((p) => p.v && p.v > 2 && p.v < 45);
+  const ts = segs.slice(-5).map((g) => ({ a: ms(g.fromDate), b: ms(g.date), v: g.kml }));
+  let from = Math.min(tr.length ? tr[0].x : now, ts.length ? ts[0].a : now);
+  from = Math.max(from, now - 120 * 864e5);
+  if (now - from < 864e5) from = now - 864e5;
+  const cur = curLoad && curEst ? { a: Math.max(from, ms(curLoad.date)), b: now, v: curEst } : null;
+  const vals = tr.map((p) => p.v).concat(ts.filter((g) => g.b > from).map((g) => g.v), cur ? [cur.v] : []);
+  if (vals.length < 2) return '';
+  const W = 350, H = 118, L0 = 24, T = 8, B = 22;
+  let lo = Math.floor(Math.min(...vals) - 0.5), hi = Math.ceil(Math.max(...vals) + 0.5);
+  const x = (t) => (L0 + (Math.max(from, t) - from) / (now - from) * (W - L0 - 6)).toFixed(1), y = (v) => (T + (hi - v) / (hi - lo) * (H - T - B)).toFixed(1);
+  const steps = ts.filter((g) => g.b > from).map((g) => `<line x1="${x(g.a)}" x2="${x(g.b)}" y1="${y(g.v)}" y2="${y(g.v)}" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`).join('');
+  const curL = cur ? `<line x1="${x(cur.a)}" x2="${x(cur.b)}" y1="${y(cur.v)}" y2="${y(cur.v)}" stroke="#fff" stroke-width="2" stroke-dasharray="5 5" opacity=".85"/>` : '';
+  const line = tr.length > 1 ? `<polyline points="${tr.map((p) => x(p.x) + ',' + y(p.v)).join(' ')}" fill="none" stroke="#F2B85B" stroke-width="2" stroke-linejoin="round" opacity=".9"/>` : '';
+  const dots = tr.map((p) => `<circle cx="${x(p.x)}" cy="${y(p.v)}" r="3" fill="#F2B85B"/>`).join('');
+  const grid = [lo, hi].map((v) => `<line x1="${L0}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.15)"/><text x="${L0 - 4}" y="${+y(v) + 3}" font-size="9" fill="#CDE9E0" text-anchor="end">${v}</text>`).join('');
+  return `<svg class="hchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Consumo de los viajes y de los tanques">${grid}${steps}${curL}${line}${dots}
+    <text x="${L0}" y="${H - 3}" font-size="9" fill="#CDE9E0">${shortDate(new Date(from).toISOString())}</text><text x="${W}" y="${H - 3}" font-size="9" fill="#CDE9E0" text-anchor="end">${shortDate(new Date(now).toISOString())}</text></svg>`;
+}
+// Bloque "Últimos viajes" de Inicio (o la invitación a activar el modo viaje)
+function renderHomeTrips() {
+  const box = $('#home-trips'); if (!box) return false;
+  const c = cfg();
+  if (!c.on && !(db.trips || []).length) {
+    box.innerHTML = `<div class="card col gap8"><span class="b6">Medí el consumo de cada viaje</span>
+      <span class="muted small">Usás el auto todos los días y cargás cada tanto: con el modo viaje ves cuánto gastó cada viaje, sin esperar a la próxima carga.</span>
+      <button class="btn2" id="trips-on" style="height:44px">Activar modo viaje</button></div>`;
+    $('#trips-on').onclick = () => { c.on = true; save(); applyTripMode(); renderHome(); };
+    return false;
+  }
+  const list = db.trips.slice(0, 3);
+  box.innerHTML = `<div class="row between baseline"><h2 class="h2">Últimos viajes</h2>${db.trips.length ? '<button class="link" data-go="trips">Ver todo</button>' : ''}</div>` +
+    (list.length ? `<div class="card trows">${list.map(tripRow).join('')}</div>` : '<div class="empty">Todavía no hay viajes registrados.</div>');
+  bindTripRows(box);
+  const vt = box.querySelector('[data-go]'); if (vt) vt.onclick = () => go('trips');
+  return true;
 }
 
 /* ---------- Detalle de un viaje: mapa coloreado + velocidad + consumo instantáneo ---------- */
@@ -378,7 +434,22 @@ function instColor(kml, K) { // verde = rinde más que tu promedio; rojo = mucho
 function renderTripDetail() {
   const t = db.trips.find((x) => x.id === tripView);
   const body = $('#trip-body');
-  if (!t || !t.track || t.track.length < 4) { body.innerHTML = '<div class="empty">Este viaje no tiene recorrido guardado.</div>'; return; }
+  if (!t) { body.innerHTML = '<div class="empty">Este viaje ya no existe.</div>'; return; }
+  const ctl = `<div class="card col gap8">
+      <label class="row center gap10 xs" style="cursor:pointer"><input type="checkbox" id="t-inc" ${t.include ? 'checked' : ''} style="width:20px;height:20px;accent-color:#0B6E5A"> Manejé yo este auto (contar en la evaluación)</label>
+      <button class="link left" id="t-del" style="padding:0;min-height:36px;color:#B3261E">Borrar viaje</button></div>`;
+  const bindCtl = () => {
+    $('#t-inc').onchange = (ev) => { t.include = ev.target.checked; save(); };
+    $('#t-del').onclick = () => sheet('¿Borrar este viaje?', '<p class="muted small" style="margin:0">No se puede deshacer.</p>',
+      [{ label: 'Borrar', primary: true, run: () => { db.trips = db.trips.filter((x) => x.id !== t.id); save(); go('trips'); } }, { label: 'Cancelar' }]);
+  };
+  if (!t.track || t.track.length < 4) {
+    const e = t.kind === 'auto' ? estKml([t]) : null, d0 = new Date(t.start);
+    body.innerHTML = `<div class="card col gap6"><span class="b6"><span>${shortDate(d0.toISOString())}</span> · ${hhmm(d0)} · <span>${fmt(t.km, 1)} km</span></span>
+      ${e ? `<span class="small">Consumo estimado <b>${fmt(e, 1)} km/l</b></span>` : ''}
+      <span class="muted xs">Este viaje no tiene recorrido guardado (se guarda el de los últimos 30 viajes).</span></div>` + ctl;
+    bindCtl(); return;
+  }
   const ser = trackSeries(t.track), ref = vspRef() || (ser.km / ser.liters), K = baseK(), scale = K / ref;
   const est = estKml([t]), ppl = recentPpl(), d = new Date(t.start);
   const gaps = gapsOf(t.track), gapMin = Math.round(gaps.reduce((a, g) => a + g.t1 - g.t0, 0) / 60), gapKm = gaps.reduce((a, g) => a + g.km, 0);
@@ -401,7 +472,8 @@ function renderTripDetail() {
     <div class="row gap10 xs muted" style="flex-wrap:wrap"><span><b style="color:#0B6E5A">━</b> rinde más que tu promedio</span><span><b style="color:#5BA48F">━</b> normal</span><span><b style="color:#E8A33D">━</b> gasta más</span><span><b style="color:#D6001C">━</b> gasta mucho (aceleración)</span><span><b style="color:#9AA6AE">━</b> detenido</span></div>
     <div class="card col gap6"><span class="b6">Velocidad (km/h)</span>${seriesChart(pts, (p) => p.v * 3.6, null, '#14212B', null, gaps, t.track)}</div>
     <div class="card col gap6"><span class="b6">Consumo instantáneo (km/l)</span>${seriesChart(pts, (p) => p.kml, K, null, K, gaps, t.track)}
-      <span class="muted xs">La línea punteada es tu promedio (${fmt(K, 1)} km/l). Las caídas fuertes son aceleraciones; los huecos, momentos detenido (gasta en ralentí sin avanzar).</span></div>`;
+      <span class="muted xs">La línea punteada es tu promedio (${fmt(K, 1)} km/l). Las caídas fuertes son aceleraciones; los huecos, momentos detenido (gasta en ralentí sin avanzar).</span></div>` + ctl;
+  bindCtl();
   // Mapa
   setTimeout(() => {
     if (typeof L === 'undefined') return;
@@ -448,6 +520,7 @@ function seriesChart(pts, val, avg, color, K, gaps, track) {
   RENDER.history = () => { rh(); $('#trips-link').classList.toggle('hidden', !(cfg().on || db.trips.length)); };
   if (!db.trips) db.trips = [];
   applyTripMode();
+  if (current === 'home') renderHome(); // Inicio se dibujó antes de cargar este archivo
 })();
 
 // Al volver a la app durante un viaje: avisar cuánto tiempo quedó sin registrar
