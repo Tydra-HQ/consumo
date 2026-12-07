@@ -211,6 +211,12 @@ function bandBar(s) {
     <i style="width:${s.cityKm / tot * 100}%;background:#E8A33D"></i><i style="width:${s.aveKm / tot * 100}%;background:#5BA48F"></i><i style="width:${s.hwyKm / tot * 100}%;background:#0B6E5A"></i></div>
     <div class="row between xs muted"><span><b style="color:#E8A33D">■</b> Ciudad ${pct(s.cityKm, tot)} %</span><span><b style="color:#5BA48F">■</b> Avenida ${pct(s.aveKm, tot)} %</span><span><b style="color:#0B6E5A">■</b> Ruta ${pct(s.hwyKm, tot)} %</span></div>`;
 }
+// Qué parte de los km de un tanque quedó registrada en viajes (los que cuentan)
+function coverage(from, to, tankKm) {
+  const km = tripsInRange(from, to).filter((t) => t.kind === 'auto').reduce((a, t) => a + t.km, 0);
+  return { km, total: tankKm || null, pct: tankKm ? Math.min(100, Math.round(km / tankKm * 100)) : null };
+}
+const covTxt = (c) => (c.total ? `<span>${fmt(c.km, 0)} de ${fmt(c.total, 0)} km en viajes (${c.pct} %)</span>` : `<span>${fmt(c.km, 0)} km en viajes</span>`);
 const tripsInRange = (from, to) => db.trips.filter((t) => t.include && t.start >= from && t.start < to);
 // Línea para la pantalla de resultado: cómo se manejó mientras se usaba ese combustible
 function tankDrivingLine(seg) {
@@ -329,7 +335,7 @@ function renderTrips() {
   const cur = currentTankId(), curLoad = db.loads.find((l) => l.id === cur);
   const tanks = [];
   if (curLoad) tanks.push({ label: 'Tanque actual (en uso)', from: curLoad.date, to: '9999', kml: null });
-  segs.slice(0, 6).forEach((g) => tanks.push({ label: `${esc(g.fromName)} · ${shortDate(g.fromDate)}`, from: g.fromDate, to: g.date, kml: g.kml }));
+  segs.slice(0, 6).forEach((g) => tanks.push({ label: `${esc(g.fromName)} · ${shortDate(g.fromDate)}`, from: g.fromDate, to: g.date, kml: g.kml, km: g.km }));
   const tankHtml = tanks.map((tk, i) => {
     const s = aggregate(tripsInRange(tk.from, tk.to));
     if (s.km < 1) return '';
@@ -338,7 +344,8 @@ function renderTrips() {
       <div class="row between center gap8"><span class="b6 small ellipsis">${tk.label}</span>${tk.kml ? `<span class="b6" style="flex-shrink:0">${fmt(tk.kml, 1)} km/l</span>` : '<span class="muted xs">midiendo…</span>'}</div>
       ${e ? (tk.kml ? `<span class="small">Estimado por tus viajes: <b>${fmt(e, 1)} km/l</b> · real ${fmt(tk.kml, 1)} (${diffTxt(e, tk.kml)})</span>`
         : `<span class="small">Estimado hasta ahora: <b>${fmt(e, 1)} km/l</b> · se compara en la próxima carga</span>`) : ''}
-      <span class="muted xs"><span>puntaje ${sc ?? '—'}/100</span> · <span>${s.hardStarts + s.hardAccel} arranques fuertes</span> · <span>${s.hardBrakes} frenadas bruscas</span> · <span>${fmt(s.km, 0)} km</span></span>
+      <span class="small">📏 ${covTxt(coverage(tk.from, tk.to, tk.km))}</span>
+      <span class="muted xs"><span>puntaje ${sc ?? '—'}/100</span> · <span>${s.hardStarts + s.hardAccel} arranques fuertes</span> · <span>${s.hardBrakes} frenadas bruscas</span></span>
       ${i === 0 ? tips(s).map((t) => `<span class="xs">💡 ${t}</span>`).join('') : ''}
     </div>`;
   }).join('');
@@ -383,8 +390,8 @@ function tripHero() {
       <span class="lbl"><span>${fmt(last.km, 1)} km</span>${e ? ` · <span>${fmt(last.km / e, 1)} l</span>` : ''}</span>
     </div>
     <div class="hkpis">
-      <div class="col gap2"><span class="lbl">Tanque actual</span><b>${curEst ? '≈ ' + fmt(curEst, 1) + ' km/l' : '—'}</b></div>
-      <div class="col gap2"><span class="lbl">Último tanque</span><b>${lastSeg ? fmt(lastSeg.kml, 1) + ' km/l' : '—'}</b></div>
+      <div class="col gap2"><span class="lbl">Tanque actual</span><b>${curEst ? '≈ ' + fmt(curEst, 1) + ' km/l' : '—'}</b>${curLoad ? `<span class="lbl xs">${covTxt(coverage(curLoad.date, '9999'))}</span>` : ''}</div>
+      <div class="col gap2"><span class="lbl">Último tanque</span><b>${lastSeg ? fmt(lastSeg.kml, 1) + ' km/l' : '—'}</b>${lastSeg ? `<span class="lbl xs">${covTxt(coverage(lastSeg.fromDate, lastSeg.date, lastSeg.km))}</span>` : ''}</div>
     </div>
     ${heroChart(list, segs, curLoad, curEst)}
     <div class="row gap12 hleg"><span><i style="background:#F2B85B"></i> Viajes (estimado)</span><span><i style="background:#fff"></i> Tanques (real)</span>${curEst ? '<span><i class="dash"></i> Tanque actual</span>' : ''}</div>`;
@@ -392,7 +399,7 @@ function tripHero() {
 // Cada tanque es un tramo del gráfico: su línea horizontal (km/l real; el actual, estimado y punteado)
 // y debajo, repartidos a lo ancho, los viajes que se hicieron con ese combustible.
 function heroChart(list, segs, curLoad, curEst) {
-  const groups = segs.slice(-4).map((g) => ({ from: g.fromDate, to: g.date, v: g.kml, real: true }));
+  const groups = segs.slice(-4).map((g) => ({ from: g.fromDate, to: g.date, v: g.kml, real: true, km: g.km }));
   if (curLoad) groups.push({ from: curLoad.date, to: '9999', v: curEst, real: false });
   if (!groups.length) groups.push({ from: '0000', to: '9999', v: null, real: false });
   groups.forEach((g) => {
@@ -416,7 +423,9 @@ function heroChart(list, segs, curLoad, curEst) {
     const n = g.trips.length, px = (i) => (x0 + w * (i + 0.5) / n).toFixed(1);
     if (n > 1) out += `<polyline points="${g.trips.map((p, i) => px(i) + ',' + y(p.v)).join(' ')}" fill="none" stroke="#F2B85B" stroke-width="2" stroke-linejoin="round" opacity=".9"/>`;
     out += g.trips.map((p, i) => `<circle cx="${px(i)}" cy="${y(p.v)}" r="3" fill="#F2B85B"/>`).join('');
-    if (w > 34) out += `<text x="${((x0 + x1) / 2).toFixed(1)}" y="${H - 6}" font-size="9" fill="#CDE9E0" text-anchor="middle">${g.real ? shortDate(g.from) : 'actual'}</text>`;
+    const pc = g.real && g.trips.length ? coverage(g.from, g.to, g.km).pct : null;
+    const lab = g.real ? shortDate(g.from) + (pc != null && w > 70 ? ' · ' + pc + ' %' : '') : 'actual';
+    if (w > 34) out += `<text x="${((x0 + x1) / 2).toFixed(1)}" y="${H - 6}" font-size="9" fill="#CDE9E0" text-anchor="middle">${lab}</text>`;
     x0 = x1 + GAP;
   });
   const grid = [lo, hi].map((v) => `<line x1="${L0}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.15)"/><text x="${L0 - 4}" y="${+y(v) + 3}" font-size="9" fill="#CDE9E0" text-anchor="end">${v}</text>`).join('');

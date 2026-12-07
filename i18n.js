@@ -448,7 +448,9 @@ const T = [
   ["# arranques fuertes","# hard starts","# arrancadas fortes","# démarrages brusques","# partenze brusche","# starke Anfahrten"],
   ["# frenadas bruscas","# hard brakes","# frenadas bruscas","# freinages brusques","# frenate brusche","# starke Bremsungen"],
   ["⚠ con pausas","⚠ with pauses","⚠ com pausas","⚠ avec pauses","⚠ con pause","⚠ mit Pausen"],
-  ["actual","current","atual","actuel","attuale","aktuell"]
+  ["actual","current","atual","actuel","attuale","aktuell"],
+  ["# de # km en viajes (# %)","# of # km in trips (# %)","# de # km em viagens (# %)","# sur # km en trajets (# %)","# di # km nei viaggi (# %)","# von # km in Fahrten (# %)"],
+  ["# km en viajes","# km in trips","# km em viagens","# km en trajets","# km nei viaggi","# km in Fahrten"]
 ];
 
 /* ---------- Motor ---------- */
