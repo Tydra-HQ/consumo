@@ -7,98 +7,36 @@
    "filtroPesquisa": "",
    "numeroPagina": 1,
    "tamanhoPagina": 5000,
-   "totalRegistro": 45858,
+   "totalRegistro": 45868,
    "totalPagina": 10
   }
  },
  "muestra": [
   {
-   "codigoSIMP": "1000989",
-   "autorizacao": "PR/BA0010198",
-   "dataPublicacao": "25/07/2001",
-   "razaoSocial": "BOAVENTURA COMBUSTIVEIS E LUBRIFICANTES LTDA",
-   "cnpj": "00395341000103",
-   "endereco": "RUA LEOPOLDINO RAMOS,  242",
+   "codigoSIMP": "1006363",
+   "autorizacao": "PR/AL0021349",
+   "dataPublicacao": "18/02/2002",
+   "razaoSocial": "COMERCIAL DE COMBUSTIVEIS E LUBRIFICANTES VITAL LTDA.",
+   "cnpj": "02817655000182",
+   "endereco": "RODOVIA AL-220,  1901",
    "complemento": "",
-   "bairro": "CENTRO",
-   "cep": "48730000",
-   "uf": "BA",
-   "municipio": "CONCEICAO DO COITE",
-   "distribuidora": "BANDEIRA BRANCA",
-   "dataVinculacao": "08/05/2013",
-   "classe": "",
+   "bairro": "SANTA ESMERALDA",
+   "cep": "57312025",
+   "uf": "AL",
+   "municipio": "ARAPIRACA",
+   "distribuidora": "VIBRA",
+   "dataVinculacao": "18/02/2002",
+   "classe": "1 ÁREA  - Classe II - Port. DNC 27/96",
    "produtos": [
     {
      "produto": "ETANOL HIDRATADO COMUM",
-     "tancagem": 7.5,
-     "unidMedidaTancagem": "m³",
-     "qtdeBicos": 1
-    },
-    {
-     "produto": "GASOLINA C COMUM",
-     "tancagem": 30,
-     "unidMedidaTancagem": "m³",
-     "qtdeBicos": 4
-    },
-    {
-     "produto": "GASOLINA C COMUM ADITIVADA",
      "tancagem": 15,
-     "unidMedidaTancagem": "m³",
-     "qtdeBicos": 1
-    },
-    {
-     "produto": "ÓLEO DIESEL B S10 - COMUM",
-     "tancagem": 15,
-     "unidMedidaTancagem": "m³",
-     "qtdeBicos": 1
-    },
-    {
-     "produto": "ÓLEO DIESEL B S500 - COMUM",
-     "tancagem": 22.5,
      "unidMedidaTancagem": "m³",
      "qtdeBicos": 2
-    }
-   ],
-   "latitude": "-11.5653695",
-   "longitude": "-39.2801028",
-   "latitude_ANP4C": "-11:33:55,330",
-   "longitude_ANP4C": "-39:16:48,370",
-   "validacao": "Posição Geográfica não validada",
-   "estimativaAcuracia": "4",
-   "srid": "4674",
-   "src": "SIRGAS2000",
-   "dataObtencao": "22/10/2024",
-   "origemInformacao": "Agente de fiscalização da ANP",
-   "situacaoConstatada": "200",
-   "observacao": "",
-   "statusSIGAF": "",
-   "inadimplenciaPMQC": []
-  },
-  {
-   "codigoSIMP": "1001129",
-   "autorizacao": "PR/AL0003430",
-   "dataPublicacao": "15/03/2001",
-   "razaoSocial": "AUTO POSTO CAPIA I LTDA",
-   "cnpj": "00497402000143",
-   "endereco": "RODOVIA AL 220,  09",
-   "complemento": "KM 131",
-   "bairro": "PIAU",
-   "cep": "57460000",
-   "uf": "AL",
-   "municipio": "PIRANHAS",
-   "distribuidora": "VIBRA",
-   "dataVinculacao": "15/03/2001",
-   "classe": "",
-   "produtos": [
-    {
-     "produto": "ETANOL HIDRATADO COMUM",
-     "tancagem": 10,
-     "unidMedidaTancagem": "m³",
-     "qtdeBicos": 1
     },
     {
      "produto": "GASOLINA C COMUM",
-     "tancagem": 25,
+     "tancagem": 15,
      "unidMedidaTancagem": "m³",
      "qtdeBicos": 4
     },
@@ -106,24 +44,24 @@
      "produto": "GASOLINA C COMUM ADITIVADA",
      "tancagem": 15,
      "unidMedidaTancagem": "m³",
-     "qtdeBicos": 1
+     "qtdeBicos": 2
     },
     {
      "produto": "ÓLEO DIESEL B S10 - ADITIVADO",
-     "tancagem": 20,
+     "tancagem": 45,
      "unidMedidaTancagem": "m³",
-     "qtdeBicos": 2
+     "qtdeBicos": 4
     }
    ],
-   "latitude": "-9.47894",
-   "longitude": "-37.66841167",
-   "latitude_ANP4C": "-09:28:44,184",
-   "longitude_ANP4C": "-37:40:06,282",
+   "latitude": "-9.7366901",
+   "longitude": "-36.6467225",
+   "latitude_ANP4C": "-09:44:12,084",
+   "longitude_ANP4C": "-36:38:48,201",
    "validacao": "Posição Geográfica não validada",
-   "estimativaAcuracia": "4",
+   "estimativaAcuracia": "8",
    "srid": "4674",
    "src": "SIRGAS2000",
-   "dataObtencao": "07/02/2019",
+   "dataObtencao": "14/09/2017",
    "origemInformacao": "Agente de fiscalização da ANP",
    "situacaoConstatada": "200",
    "observacao": "",
@@ -131,49 +69,135 @@
    "inadimplenciaPMQC": []
   },
   {
-   "codigoSIMP": "1003173",
-   "autorizacao": "PR/AL0006239",
-   "dataPublicacao": "04/04/2001",
-   "razaoSocial": "OLIVEIRA & FREITAS LTDA",
-   "cnpj": "01600494000108",
-   "endereco": "LOTEAMENTO VILA RICA,  S/N",
-   "complemento": "LOTE  12                  QUADRAB",
-   "bairro": "MATA DO ROLO",
-   "cep": "57100000",
+   "codigoSIMP": "1002370",
+   "autorizacao": "PR/AL0012429",
+   "dataPublicacao": "08/08/2001",
+   "razaoSocial": "IBN PINTO E SILVA & CIA LTDA",
+   "cnpj": "01242690000158",
+   "endereco": "RODOVIA AL-110,  678",
+   "complemento": "KM    70",
+   "bairro": "CANAFISTULA",
+   "cep": "57302802",
    "uf": "AL",
-   "municipio": "RIO LARGO",
-   "distribuidora": "IPIRANGA",
-   "dataVinculacao": "30/04/2019",
+   "municipio": "ARAPIRACA",
+   "distribuidora": "BANDEIRA BRANCA",
+   "dataVinculacao": "01/06/2023",
    "classe": "",
    "produtos": [
     {
      "produto": "ETANOL HIDRATADO COMUM",
-     "tancagem": 10,
+     "tancagem": 15,
      "unidMedidaTancagem": "m³",
-     "qtdeBicos": 1
+     "qtdeBicos": 7
+    },
+    {
+     "produto": "GÁS NATURAL VEICULAR",
+     "tancagem": 0,
+     "unidMedidaTancagem": "m³",
+     "qtdeBicos": 4
     },
     {
      "produto": "GASOLINA C COMUM",
+     "tancagem": 20,
+     "unidMedidaTancagem": "m³",
+     "qtdeBicos": 9
+    },
+    {
+     "produto": "GASOLINA C COMUM ADITIVADA",
      "tancagem": 10,
      "unidMedidaTancagem": "m³",
      "qtdeBicos": 2
     },
     {
-     "produto": "ÓLEO DIESEL B S10 - COMUM",
-     "tancagem": 10,
+     "produto": "ÓLEO DIESEL B S10 - ADITIVADO",
+     "tancagem": 30,
      "unidMedidaTancagem": "m³",
-     "qtdeBicos": 1
+     "qtdeBicos": 8
+    },
+    {
+     "produto": "ÓLEO DIESEL B S10 - COMUM",
+     "tancagem": 15,
+     "unidMedidaTancagem": "m³",
+     "qtdeBicos": 4
     }
    ],
-   "latitude": "-9.4784942",
-   "longitude": "-35.8384362",
-   "latitude_ANP4C": "-09:28:42,579",
-   "longitude_ANP4C": "-35:50:18,370",
+   "latitude": "-9.7517337",
+   "longitude": "-36.6369351",
+   "latitude_ANP4C": "-09:45:06,241",
+   "longitude_ANP4C": "-36:38:12,966",
    "validacao": "Posição Geográfica não validada",
-   "estimativaAcuracia": "4",
+   "estimativaAcuracia": "3",
    "srid": "4674",
    "src": "SIRGAS2000",
-   "dataObtencao": "13/03/2023",
+   "dataObtencao": "15/05/2024",
+   "origemInformacao": "Agente de fiscalização da ANP",
+   "situacaoConstatada": "200",
+   "observacao": "",
+   "statusSIGAF": "",
+   "inadimplenciaPMQC": []
+  },
+  {
+   "codigoSIMP": "1002371",
+   "autorizacao": "PR/AL0020010",
+   "dataPublicacao": "21/12/2001",
+   "razaoSocial": "IBN PINTO E SILVA & CIA LTDA",
+   "cnpj": "01242690000239",
+   "endereco": "AVENIDA EMIDIO DE LIMA,,  23",
+   "complemento": "",
+   "bairro": "JARDIM ESPERANCA",
+   "cep": "57307350",
+   "uf": "AL",
+   "municipio": "ARAPIRACA",
+   "distribuidora": "IPIRANGA",
+   "dataVinculacao": "21/12/2001",
+   "classe": "1 ÁREA  - Classe II - NBR 15514",
+   "produtos": [
+    {
+     "produto": "ETANOL HIDRATADO COMUM",
+     "tancagem": 15,
+     "unidMedidaTancagem": "m³",
+     "qtdeBicos": 2
+    },
+    {
+     "produto": "GÁS NATURAL VEICULAR",
+     "tancagem": 0,
+     "unidMedidaTancagem": "m³",
+     "qtdeBicos": 4
+    },
+    {
+     "produto": "GASOLINA C COMUM",
+     "tancagem": 15,
+     "unidMedidaTancagem": "m³",
+     "qtdeBicos": 4
+    },
+    {
+     "produto": "GASOLINA C COMUM ADITIVADA",
+     "tancagem": 15,
+     "unidMedidaTancagem": "m³",
+     "qtdeBicos": 6
+    },
+    {
+     "produto": "ÓLEO DIESEL B S10 - ADITIVADO",
+     "tancagem": 15,
+     "unidMedidaTancagem": "m³",
+     "qtdeBicos": 4
+    },
+    {
+     "produto": "ÓLEO DIESEL B S10 - COMUM",
+     "tancagem": 15,
+     "unidMedidaTancagem": "m³",
+     "qtdeBicos": 4
+    }
+   ],
+   "latitude": "-9.72472564",
+   "longitude": "-36.67871834",
+   "latitude_ANP4C": "-09:43:29,012",
+   "longitude_ANP4C": "-36:40:43,386",
+   "validacao": "Posição Geográfica não validada",
+   "estimativaAcuracia": "8",
+   "srid": "4674",
+   "src": "SIRGAS2000",
+   "dataObtencao": "09/08/2017",
    "origemInformacao": "Agente de fiscalização da ANP",
    "situacaoConstatada": "200",
    "observacao": "",
