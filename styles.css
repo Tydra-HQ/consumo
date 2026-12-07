@@ -341,3 +341,7 @@ select.field{appearance:auto}
 .trow .chev{width:16px;height:16px;fill:none;stroke:#9AA6AE;stroke-width:2;flex-shrink:0}
 .trow.trip-off{opacity:.55}
 .trow .tkm{font-weight:500;color:var(--muted,#5A6772);font-size:13px}
+/* Los textos y puntos de los gráficos no llevan el contorno de los íconos */
+svg text{stroke:none}
+.hero svg.hchart circle{stroke:none}
+.hero svg.hchart text{font-size:11px;font-weight:500}
