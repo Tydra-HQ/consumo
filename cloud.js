@@ -225,8 +225,8 @@ function renderCloud() {
         <div class="col gap2"><span class="b6">Copia en la nube (opcional)</span><span class="muted xs">Tus cargas a salvo y en cualquier teléfono. Además podés compartir el auto.</span></div></div>
       ${pendingEmail ? `
         <p class="small" style="margin:0">Te enviamos un correo a <b>${esc(pendingEmail)}</b>. Abrí el enlace <b>desde este teléfono</b>.</p>
-        <label for="otp" class="muted xs b6">¿El correo trae un código de 6 dígitos? Escribilo acá:</label>
-        <div class="row gap8"><input id="otp" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"><button class="btn2" id="otp-go" style="padding:0 16px">Entrar</button></div>
+        <label for="otp" class="muted xs b6">Si el enlace se abre en otra app o navegador: en el correo, mantené apretado el botón del enlace, copialo y pegalo acá (o escribí el código de 6 dígitos, si el correo lo trae).</label>
+        <div class="row gap8"><input id="otp" class="field" autocomplete="one-time-code" placeholder="Pegá el enlace o el código"><button class="btn2" id="otp-go" style="padding:0 16px">Entrar</button></div>
         <button class="link left" id="otp-back">Usar otro correo</button>`
       : `
         <label for="em" class="muted xs b6">Tu correo</label>
@@ -235,9 +235,16 @@ function renderCloud() {
         <span class="muted xs">Sin contraseñas: te llega un enlace por correo.</span>`}`;
     if (pendingEmail) {
       $('#otp-go').onclick = async () => {
-        const token = $('#otp').value.trim(); if (!token) return;
-        const { error } = await sb.auth.verifyOtp({ email: pendingEmail, token, type: 'email' });
-        if (error) toast('Código incorrecto o vencido.'); else { pendingEmail = ''; }
+        const val = $('#otp').value.trim(); if (!val) return;
+        let error;
+        if (/^https?:\/\//i.test(val)) {
+          // Enlace del correo pegado: se valida acá mismo, sin abrir el navegador
+          const u = new URL(val), q = new URLSearchParams(u.search), h = new URLSearchParams(u.hash.slice(1));
+          if (h.get('access_token') && h.get('refresh_token')) ({ error } = await sb.auth.setSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token') }));
+          else if (q.get('token_hash') || q.get('token')) ({ error } = await sb.auth.verifyOtp({ token_hash: q.get('token_hash') || q.get('token'), type: q.get('type') === 'signup' ? 'signup' : (q.get('type') || 'magiclink') }));
+          else error = { message: 'enlace' };
+        } else ({ error } = await sb.auth.verifyOtp({ email: pendingEmail, token: val, type: 'email' }));
+        if (error) toast('El enlace o el código no sirve o ya venció. Pedí uno nuevo.'); else { pendingEmail = ''; renderCloud(); }
       };
       $('#otp-back').onclick = () => { pendingEmail = ''; renderCloud(); };
     } else {
