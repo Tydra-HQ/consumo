@@ -1,0 +1,59 @@
+name: App Android
+
+on:
+  push:
+    branches: [main]
+    paths: ['android-app/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Dependencias
+        run: npm ci
+      - name: Preparar el proyecto Android
+        run: npx cap sync android
+      - name: Clave de firma
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/miconsumo.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/miconsumo.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Falta el secreto KEYSTORE_B64: el APK sale firmado con una clave de prueba."
+          fi
+      - name: Armar el APK
+        working-directory: android-app/android
+        env:
+          KEYSTORE_PASSWORD: cKQ-SHtmWCrbkownD49z5DvV
+          KEY_ALIAS: miconsumo
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/MiConsumo.apk"
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(node -p "require('./version.json').name")
+          NOTES="Mi Consumo para Android, versión $VER. Descargá MiConsumo.apk desde el teléfono e instalalo."
+          gh release view android >/dev/null 2>&1 || gh release create android --title "Mi Consumo para Android" --notes "$NOTES"
+          gh release edit android --title "Mi Consumo para Android $VER" --notes "$NOTES"
+          gh release upload android "$RUNNER_TEMP/MiConsumo.apk" --clobber

@@ -1,0 +1,11 @@
+{
+  "name": "mi-consumo-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Mi Consumo como app Android: carga la web publicada y suma el registro de viajes en segundo plano",
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1"
+  }
+}

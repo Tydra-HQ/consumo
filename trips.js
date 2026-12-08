@@ -13,7 +13,7 @@ const END_AFTER_STOP = 4 * 60e3;                           // fin automático tr
 const GAP_SEC = 15;                                       // más de 15 s sin lecturas = la app no estuvo en pantalla
 const GAP_CLOSE = 6 * 60e3;                                // si la app estuvo cerrada más de esto, se cierra el viaje
 
-let vBuf = [], lastTrackT = 0;
+let vBuf = [], lastTrackT = 0, replayMode = null; // replayMode: 'auto' | 'manual' mientras se procesa un viaje grabado por la app Android
 let trip = null, tripWatch = null, lastPt = null, stoppedSince = null, wakeLock = null, motionOn = false, charging = null;
 const cfg = () => db.tripCfg || (db.tripCfg = { on: false, mode: 'manual', sensor: true });
 
@@ -25,19 +25,22 @@ function renderTripSettings() {
   box.innerHTML = `
     <div class="row between center gap10">
       <div class="col gap2"><span class="b6">Modo viaje</span><span class="muted xs">Registrar velocidad, ralentí, arranques y frenadas para estimar el consumo de cada viaje.</span>
-      <span class="xs b6 warn-txt">⚠ Solo registra mientras la app está en pantalla. Si pasás a otra app o se apaga la pantalla, ese tramo queda sin registrar.</span></div>
+      ${NATIVE ? '<span class="xs muted">Registra aunque bloquees el teléfono o uses otras apps.</span>' : '<span class="xs b6 warn-txt">⚠ Solo registra mientras la app está en pantalla. Si pasás a otra app o se apaga la pantalla, ese tramo queda sin registrar.</span>'}</div>
       <button class="toggle ${c.on ? 'on' : ''}" id="tg-trips" role="switch" aria-checked="${c.on}" aria-label="Registrar mis viajes"><span></span></button>
     </div>
     ${c.on ? `
       <div class="row between center gap10">
-        <div class="col gap2"><span class="b6 small">Arranque automático</span><span class="muted xs">Empieza y termina solo cuando manejás, mientras la app está en pantalla. El botón “Iniciar viaje” sigue disponible.</span></div>
+        <div class="col gap2"><span class="b6 small">Arranque automático</span><span class="muted xs">${NATIVE ? 'Android detecta cuando vas en auto y empieza solo, aunque el teléfono esté bloqueado. Fuera de los viajes no usa el GPS. El botón “Iniciar viaje” sigue disponible.' : 'Empieza y termina solo cuando manejás, mientras la app está en pantalla. El botón “Iniciar viaje” sigue disponible.'}</span></div>
         <button class="toggle ${auto ? 'on' : ''}" id="tg-auto" role="switch" aria-checked="${auto}" aria-label="Arranque automático"><span></span></button>
       </div>
       ${auto ? `<label class="row center gap10 xs muted" style="cursor:pointer"><input type="checkbox" id="tg-charging" ${c.mode === 'charging' ? 'checked' : ''} style="width:20px;height:20px;accent-color:#0B6E5A"> Solo si el teléfono está cargando (en el cargador del auto). Evita registrar Uber o bici.</label>` : ''}
-      <label class="row center gap10 xs muted" style="cursor:pointer"><input type="checkbox" id="tg-sensor" ${c.sensor ? 'checked' : ''} style="width:20px;height:20px;accent-color:#0B6E5A"> Usar el sensor de movimiento (más preciso para arranques y frenadas; teléfono fijo en un soporte)</label>
-      <span class="muted xs">El recorrido detallado queda solo en este teléfono. Mientras registra, la pantalla se mantiene encendida: conviene tener el teléfono cargando.</span>` : ''}`;
+      ${NATIVE ? natSettingsHtml(auto) : ''}
+      ${NATIVE ? '' : `<label class="row center gap10 xs muted" style="cursor:pointer"><input type="checkbox" id="tg-sensor" ${c.sensor ? 'checked' : ''} style="width:20px;height:20px;accent-color:#0B6E5A"> Usar el sensor de movimiento (más preciso para arranques y frenadas; teléfono fijo en un soporte)</label>`}
+      <span class="muted xs">El recorrido detallado queda solo en este teléfono.${NATIVE ? '' : ' Mientras registra, la pantalla se mantiene encendida: conviene tener el teléfono cargando.'}</span>` : ''}
+    ${!NATIVE && /Android/i.test(navigator.userAgent) ? `<div class="card col gap6" style="background:#EAF4F0"><span class="b6 small">¿Usás Android? Instalá la app</span><span class="xs muted">Con la app instalada, los viajes se registran solos aunque bloquees el teléfono. Se descarga directo, sin Google Play.</span><a class="btn2" href="${APK_URL}" style="height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none">Descargar la app para Android</a></div>` : ''}`;
   $('#tg-trips').onclick = () => { c.on = !c.on; if (!c.on) stopTripEngine(true); save(); renderTripSettings(); applyTripMode(); renderTabbars(); };
-  const ta = $('#tg-auto'); if (ta) ta.onclick = () => { c.mode = auto ? 'manual' : 'auto'; save(); renderTripSettings(); applyTripMode(); };
+  const ta = $('#tg-auto'); if (ta) ta.onclick = async () => { c.mode = auto ? 'manual' : 'auto'; save(); renderTripSettings(); applyTripMode(); if (NATIVE && !auto) { await natEnsurePerms(true); natRefresh(true); } };
+  const np = $('#nat-perms'); if (np) np.onclick = async () => { await natEnsurePerms(auto); natRefresh(true); };
   const tc = $('#tg-charging'); if (tc) tc.onchange = () => { c.mode = tc.checked ? 'charging' : 'auto'; save(); applyTripMode(); };
   const sen = $('#tg-sensor'); if (sen) sen.onchange = () => { c.sensor = sen.checked; save(); if (trip) setMotion(c.sensor); };
 }
@@ -45,6 +48,7 @@ function renderTripSettings() {
 /* ---------- Motor de registro ---------- */
 function applyTripMode() {
   const c = cfg();
+  if (NATIVE) { natConfigure(); renderTripChip(); return; }
   if (!c.on) { stopTripEngine(true); renderTripChip(); return; }
   if (c.mode === 'auto' || c.mode === 'charging') startWatch(); // escucha el GPS esperando que empieces a manejar
   else if (!trip) stopWatch();
@@ -64,13 +68,15 @@ function newTrip(t) {
     t0: t, track: [] }; // track: [segundos desde el inicio, lat, lon, velocidad m/s] cada ~2 s (solo en este teléfono)
 }
 function beginTrip(t) {
+  if (NATIVE && !replayMode) { natStart(); return; }
   trip = newTrip(t || Date.now()); stoppedSince = null; lastTrackT = 0;
   startWatch(); keepAwake(true); setMotion(cfg().sensor);
   renderTripChip(); toast('Viaje iniciado. Dejá la app en pantalla para que registre.');
 }
 function endTrip(keep) {
   if (!trip) return;
-  const t = trip; trip = null; keepAwake(false); setMotion(false);
+  const t = trip; trip = null;
+  if (!replayMode) { keepAwake(false); setMotion(false); }
   if (!t.end) t.end = lastPt ? new Date(lastPt.t).toISOString() : new Date().toISOString();
   if (keep && t.km >= 0.3) {
     t.kind = guessKind(t);
@@ -78,9 +84,11 @@ function endTrip(keep) {
     tripVsp(t);
     db.trips.unshift(t); db.trips = db.trips.slice(0, 500);
     db.trips.forEach((x, i) => { if (i >= 30 && x.track) { tripVsp(x); delete x.track; } }); // el recorrido detallado se guarda para los últimos 30 viajes
+    if (replayMode) { lastEnded = t; return t; } // lo guarda quien procesa el viaje de la app Android
     save(); if (typeof cloudSoon === 'function') cloudSoon();
     toast(`Viaje guardado: ${fmt(t.km, 1)} km.`);
   }
+  if (replayMode) return null;
   if (cfg().mode === 'manual') stopWatch();
   renderTripChip();
   if (current === 'trips') renderTrips();
@@ -108,7 +116,8 @@ function onTripPos(p) {
   pt.vs = vBuf.reduce((a, b) => a + b, 0) / vBuf.length;
 
   // Inicio automático
-  if (!trip && (c.mode === 'auto' || c.mode === 'charging') && v > START_SPEED && (!lastPt || lastPt.v > START_SPEED)) {
+  const autoMode = replayMode ? replayMode === 'auto' : (c.mode === 'auto' || c.mode === 'charging');
+  if (!trip && !replayMode && autoMode && v > START_SPEED && (!lastPt || lastPt.v > START_SPEED)) {
     if (c.mode === 'charging' && charging === false) { lastPt = pt; return; }
     beginTrip(lastPt ? lastPt.t : pt.t);
   }
@@ -132,10 +141,10 @@ function onTripPos(p) {
     }
     if (lastPt.v >= STOP_SPEED && v < STOP_SPEED) trip.stops++;
     // Fin automático: detenido un rato
-    if (v < STOP_SPEED) { stoppedSince = stoppedSince || pt.t; if ((c.mode === 'auto' || c.mode === 'charging') && pt.t - stoppedSince > END_AFTER_STOP) { trip.end = new Date(stoppedSince).toISOString(); lastPt = pt; endTrip(true); return; } }
+    if (v < STOP_SPEED) { stoppedSince = stoppedSince || pt.t; if (autoMode && pt.t - stoppedSince > END_AFTER_STOP) { trip.end = new Date(stoppedSince).toISOString(); lastPt = pt; endTrip(true); return; } }
     else stoppedSince = null;
     if (pt.t - lastTrackT >= 2000) { trip.track.push([Math.round((pt.t - trip.t0) / 1000), +pt.lat.toFixed(5), +pt.lon.toFixed(5), +pt.vs.toFixed(1)]); lastTrackT = pt.t; }
-    if (current === 'home') renderTripChip();
+    if (current === 'home' && !replayMode) renderTripChip();
   }
   lastPt = pt;
 }
@@ -167,6 +176,7 @@ function renderTripChip() {
   const el = $('#trip-chip'); if (!el) return;
   const c = cfg();
   if (!c.on) { el.innerHTML = ''; return; }
+  if (NATIVE) { renderNativeChip(el, c); return; }
   if (trip) {
     const min = Math.round((Date.now() - new Date(trip.start)) / 60000);
     el.innerHTML = `<div class="trip-live"><span class="live-dot"></span><span class="grow col gap2"><span>Viaje en curso · ${fmt(trip.km, 1)} km · ${min} min</span><span class="xs muted">Dejá la app en pantalla mientras manejás</span></span><button class="btn2" id="trip-stop" style="height:40px;padding:0 14px">Terminar</button></div>`;
@@ -177,6 +187,146 @@ function renderTripChip() {
       (auto ? `<span class="xs muted center-text" style="display:block;margin-top:4px">${c.mode === 'charging' ? 'Arranque automático activado: también empieza solo cuando manejás con el teléfono cargando.' : 'Arranque automático activado: también empieza solo cuando manejás.'}</span>` : '');
     $('#trip-go').onclick = () => beginTrip();
   }
+}
+
+/* ---------- App Android: el teléfono graba en segundo plano y la app procesa los viajes al abrirse ---------- */
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.nativePromise);
+const APK_URL = 'https://github.com/Tydra-HQ/consumo/releases/download/android/MiConsumo.apk';
+const nat = (m, o) => window.Capacitor.nativePromise('TripRecorder', m, o || {});
+let natStat = null, natPerm = null, natBusy = false, natNewer = false;
+
+function natInit() {
+  natRefresh();
+  setInterval(() => { if (document.visibilityState === 'visible') natRefresh(); }, 5000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') natRefresh(true); });
+  // ¿Hay una versión nueva del APK?
+  Promise.all([nat('info'), fetch('android-app/version.json', { cache: 'no-store' }).then((r) => r.json())])
+    .then(([i, v]) => { natNewer = v.code > (i.versionCode || 0); if (natNewer) { toast('Hay una versión nueva de la app Android. Bajala desde Mis autos.'); renderTripSettings(); } })
+    .catch(() => {});
+}
+async function natRefresh(perms) {
+  try {
+    const was = natStat && natStat.recording;
+    natStat = await nat('status');
+    if (perms || !natPerm) natPerm = await nat('permState');
+    if (!natStat.recording || !was) await natImport();
+    if (current === 'home') renderTripChip();
+    if (perms && current === 'car') renderTripSettings();
+  } catch (e) { /* el puente nativo no respondió: se reintenta en 5 s */ }
+}
+function natConfigure() {
+  const c = cfg();
+  nat('configure', { auto: !!c.on && (c.mode === 'auto' || c.mode === 'charging'), chargingOnly: c.mode === 'charging' }).catch(() => {});
+}
+// Permisos: ubicación + actividad + avisos; "todo el tiempo" y batería sin restricciones para el arranque automático
+async function natEnsurePerms(forAuto) {
+  natPerm = await nat('permState');
+  if (!natPerm.location || !natPerm.activity || !natPerm.notifications) natPerm = await nat('askPerms');
+  if (!natPerm.location) { toast('Sin permiso de ubicación no se pueden registrar viajes.'); return false; }
+  if (forAuto && !natPerm.background) {
+    await new Promise((ok) => sheet('Ubicación “todo el tiempo”',
+      '<p class="small" style="margin:0">Para que el viaje empiece solo con el teléfono bloqueado, en la pantalla que se abre elegí <b>Permitir todo el tiempo</b>.</p>',
+      [{ label: 'Abrir permisos', primary: true, run: () => nat('askBackground').finally(ok) }, { label: 'Ahora no', run: ok }]));
+  }
+  if (forAuto && !natPerm.battery) {
+    await new Promise((ok) => sheet('Sin límite de batería',
+      '<p class="small" style="margin:0">Para que Android no frene la app mientras registra, aceptá que funcione <b>sin restricciones de batería</b>. Solo usa el GPS durante los viajes.</p>',
+      [{ label: 'Permitir', primary: true, run: () => nat('askBattery').finally(ok) }, { label: 'Ahora no', run: ok }]));
+  }
+  return true;
+}
+async function natStart() {
+  if (!(await natEnsurePerms(false))) return;
+  await nat('start'); toast('Viaje iniciado. Podés bloquear el teléfono o usar otras apps.');
+  natRefresh();
+}
+async function natStop() { await nat('stop'); setTimeout(() => natRefresh(), 1500); }
+
+// Procesa los viajes que grabó el teléfono con el mismo cálculo que la versión web
+async function natImport() {
+  if (natBusy) return; natBusy = true;
+  try {
+    const r = await nat('listFinished'), done = [];
+    for (const n of (r.trips || [])) {
+      if (!db.trips.some((x) => x.id === n.id)) { const t = await replayNative(n); if (t) { if (!db.trips.includes(t)) db.trips.push(t); toast(`Viaje guardado: ${fmt(t.km, 1)} km.`); } }
+      done.push(n.id);
+    }
+    if (done.length) {
+      db.trips.sort((a, b) => (a.start < b.start ? 1 : -1));
+      db.trips.forEach((x, i) => { if (i >= 30 && x.track) { tripVsp(x); delete x.track; } });
+      save(); if (typeof cloudSoon === 'function') cloudSoon();
+      await nat('ack', { ids: done });
+      renderTabbars(); if (current === 'trips') renderTrips(); if (current === 'home') renderHome();
+    }
+  } catch (e) { /* se reintenta en la próxima actualización */ } finally { natBusy = false; }
+}
+async function replayNative(n) {
+  const pts = (n.points || []).filter((p) => p[4] <= 50);
+  if (pts.length < 3) return null;
+  const keep = { trip, lastPt, stoppedSince, vBuf, lastTrackT };
+  let out = null;
+  try {
+    replayMode = n.manual ? 'manual' : 'auto'; lastEnded = null;
+    trip = newTrip(pts[0][0]); trip.id = n.id; trip.mode = n.manual ? 'manual' : 'auto'; trip.src = 'android';
+    lastPt = null; stoppedSince = null; vBuf = []; lastTrackT = 0;
+    for (const p of pts) {
+      onTripPos({ coords: { latitude: p[1], longitude: p[2], accuracy: p[4], speed: p[3] >= 0 ? p[3] : null }, timestamp: p[0] });
+      if (!trip) break; // terminó solo (quedó detenido)
+    }
+    if (trip) { trip.end = new Date(lastPt ? lastPt.t : pts[pts.length - 1][0]).toISOString(); endTrip(true); }
+    out = lastEnded;
+  } finally {
+    replayMode = null;
+    ({ trip, lastPt, stoppedSince, vBuf, lastTrackT } = keep);
+  }
+  if (out && !n.manual) await addStartEstimate(out, n.departure, pts[0]);
+  return out;
+}
+// Tramo inicial: desde donde estabas quieto hasta que el teléfono detectó el auto (camino más probable por calles)
+async function addStartEstimate(t, dep, p0) {
+  if (!dep || dep.lat == null || dep.t == null) return;
+  const sec = (p0[0] - dep.t) / 1000;
+  if (sec < 15 || sec > 20 * 60) return;
+  const straight = distM({ lat: dep.lat, lon: dep.lon }, { lat: p0[1], lon: p0[2] }) / 1000;
+  if (straight < 0.1 || straight > 15) return;
+  let km = straight * 1.3;
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${dep.lon},${dep.lat};${p0[2]},${p0[1]}?overview=false`, { signal: ctl.signal });
+    const j = await r.json(); if (j.routes && j.routes[0] && j.routes[0].distance > 0) km = j.routes[0].distance / 1000;
+  } catch (e) { /* sin conexión: queda la línea recta × 1,3 */ }
+  if (km / (sec / 3600) > 110) return; // no cierra con el tiempo: se descarta
+  t.estStart = { km: +km.toFixed(2), sec: Math.round(sec), lat: +dep.lat.toFixed(5), lon: +dep.lon.toFixed(5) };
+  t.km += km; t.movingSec += sec;
+  t.start = new Date(dep.t).toISOString();
+  t.vsp = null; tripVsp(t);
+}
+let lastEnded = null;
+
+function natSettingsHtml(auto) {
+  const p = natPerm, miss = [];
+  if (p) {
+    if (!p.location) miss.push('ubicación');
+    if (auto && !p.background) miss.push('ubicación “todo el tiempo”');
+    if (auto && !p.activity) miss.push('actividad física');
+    if (!p.notifications) miss.push('notificaciones');
+    if (auto && !p.battery) miss.push('batería sin restricciones');
+  }
+  return (miss.length ? `<div class="col gap6"><span class="xs b6 warn-txt">⚠ Falta permitir: ${miss.join(', ')}.</span><button class="btn2" id="nat-perms" style="height:40px">Revisar permisos</button></div>` : '') +
+    (natNewer ? `<a class="btn2" href="${APK_URL}" style="height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none">Hay una versión nueva de la app: descargar</a>` : '');
+}
+function renderNativeChip(el, c) {
+  const st = natStat;
+  if (st && st.recording) {
+    const min = Math.max(0, Math.round((Date.now() - st.startT) / 60000));
+    el.innerHTML = `<div class="trip-live"><span class="live-dot"></span><span class="grow col gap2"><span>Viaje en curso · <span>${fmt(st.km, 1)} km</span> · <span>${min} min</span></span><span class="xs muted">Sigue registrando aunque bloquees el teléfono</span></span><button class="btn2" id="trip-stop" style="height:40px;padding:0 14px">Terminar</button></div>`;
+    $('#trip-stop').onclick = () => natStop();
+    return;
+  }
+  const auto = c.mode === 'auto' || c.mode === 'charging';
+  el.innerHTML = `<button class="trip-start" id="trip-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> Iniciar viaje</button>` +
+    (auto ? `<span class="xs muted center-text" style="display:block;margin-top:4px">${c.mode === 'charging' ? 'Arranque automático: empieza solo cuando vas en auto con el teléfono cargando, aunque esté bloqueado.' : 'Arranque automático: empieza solo cuando vas en auto, aunque el teléfono esté bloqueado.'}</span>` : '');
+  $('#trip-go').onclick = () => natStart();
 }
 
 /* ---------- Evaluación ---------- */
@@ -286,11 +436,12 @@ function tripVsp(t) {
 function rawLiters(t) {
   const K = baseK();
   const v = tripVsp(t);
-  if (v) return v / K;
+  const startL = t.estStart ? t.estStart.km / (K * 0.75) : 0; // arranque en frío, en ciudad: ~25 % más que tu promedio
+  if (v) return v / K + startL;
   const hwyNormal = Math.max(0, t.hwyKm - (t.over120Km || 0));
   let l = t.cityKm / (K * 0.8) + t.aveKm / K + hwyNormal / (K * 1.12) + (t.over120Km || 0) / (K * 0.9) + t.idleSec / 3600 * 0.8;
   const ev = t.km ? (t.hardStarts + t.hardAccel + t.hardBrakes) / t.km * 100 : 0;
-  return l * (1 + Math.min(0.10, ev * 0.005));
+  return l * (1 + Math.min(0.10, ev * 0.005)) + startL;
 }
 let _cal = null;
 function calibration() {
@@ -491,6 +642,8 @@ function renderTripDetail() {
       <span class="b6">${shortDate(d.toISOString())} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${fmt(t.km, 1)} km · ${Math.round((new Date(t.end) - d) / 60000)} min</span>
       <span class="small">Consumo estimado <b>${est ? fmt(est, 1) + ' km/l' : '—'}</b>${est && ppl ? ' · ' + money(t.km / est * ppl) : ''} · puntaje ${score(aggregate([t])) ?? '—'}/100</span>
     </div>
+    ${t.estStart ? `<div class="card col gap4"><span class="b6">Inicio estimado: ${fmt(t.estStart.km, 1)} km · ${Math.max(1, Math.round(t.estStart.sec / 60))} min</span>
+      <span class="small muted">El teléfono tardó un poco en darse cuenta de que ibas en auto. Ese primer tramo se calculó por el camino más probable y está sumado a los km y al consumo (línea punteada en el mapa).</span></div>` : ''}
     ${gaps.length ? `<div class="card warn col gap4"><span class="b6">⚠ ${gaps.length === 1 ? 'Hubo 1 pausa' : 'Hubo ' + gaps.length + ' pausas'} sin registrar (${gapMin} min en total)</span>
       <span class="small">La app no estuvo en pantalla (otra app abierta o pantalla apagada). Faltan unos ${fmt(gapKm, 1)} km en línea recta, marcados con línea gris punteada en el mapa y en gris en los gráficos. El consumo y el puntaje se calculan solo con lo registrado.</span></div>` : ''}
     <div class="trip-map-wrap"><div id="trip-map"></div></div>
@@ -506,6 +659,7 @@ function renderTripDetail() {
     tmap = L.map('trip-map', { zoomControl: false, attributionControl: false });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(tmap);
     pts.forEach((p) => L.polyline([[p.la0, p.lo0], [p.la1, p.lo1]], { color: instColor(p.kml, K), weight: 6, opacity: .9, interactive: false }).addTo(tmap));
+    if (t.estStart && t.estStart.lat != null) L.polyline([[t.estStart.lat, t.estStart.lon], [t.track[0][1], t.track[0][2]]], { color: '#E8A33D', weight: 4, dashArray: '4 8', opacity: .9, interactive: false }).addTo(tmap);
     gaps.forEach((g) => L.polyline([[g.la0, g.lo0], [g.la1, g.lo1]], { color: '#7A8790', weight: 4, dashArray: '4 8', opacity: .9, interactive: false }).addTo(tmap)
       .bindTooltip(`Sin registrar · ${Math.round((g.t1 - g.t0) / 60)} min`));
     const tr = t.track, a = tr[0], z = tr[tr.length - 1];
@@ -544,6 +698,7 @@ function seriesChart(pts, val, avg, color, K, gaps, track) {
   RENDER.car = () => { rc(); renderTripSettings(); };
   RENDER.history = () => { rh(); $('#trips-link').classList.toggle('hidden', !(cfg().on || db.trips.length)); };
   if (!db.trips) db.trips = [];
+  if (NATIVE) natInit();
   applyTripMode();
   if (current === 'home') renderHome(); // Inicio se dibujó antes de cargar este archivo
 })();

@@ -1,0 +1,11 @@
+{
+  "appId": "ar.com.tydra.consumo",
+  "appName": "Mi Consumo",
+  "webDir": "www",
+  "server": {
+    "url": "https://tydra-hq.github.io/consumo/",
+    "androidScheme": "https",
+    "allowNavigation": ["tydra-hq.github.io", "*.supabase.co"]
+  },
+  "android": { "backgroundColor": "#0B6E5A" }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mi Consumo</string>
+    <string name="title_activity_main">Mi Consumo</string>
+    <string name="package_name">ar.com.tydra.consumo</string>
+    <string name="custom_url_scheme">ar.com.tydra.consumo</string>
+</resources>
