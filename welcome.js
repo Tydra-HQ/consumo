@@ -1,7 +1,7 @@
 /* Mi Consumo — bienvenida (primera vez), aviso de cuenta en Inicio y copia de seguridad local */
 
 /* ---------- Bienvenida: cuenta o sin cuenta, y el auto ---------- */
-function showWelcome(step) {
+function showWelcome(step, mode) {
   let el = document.getElementById('welcome');
   if (!el) { el = document.createElement('div'); el.id = 'welcome'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); }
   const logo = '<img src="icon-192.png" alt="" width="64" height="64" style="border-radius:18px">';
@@ -9,16 +9,18 @@ function showWelcome(step) {
     el.innerHTML = `<div class="wl-box col gap14">${logo}
       <h1 class="wl-h">Bienvenido a Mi Consumo</h1>
       <p class="wl-p">Registrá tus cargas y tus viajes, y mirá cuánto rinde de verdad tu auto.</p>
-      <button class="next" id="wl-acct">Crear cuenta o entrar</button>
+      <button class="next" id="wl-new">Crear cuenta</button>
       <span class="muted xs center-text">Tus datos quedan a salvo, en cualquier teléfono, y podés compartir el auto.</span>
+      <button class="next ghost" id="wl-login">Ya tengo cuenta: entrar</button>
       <button class="btn2" id="wl-local">Usar sin cuenta</button>
       <span class="muted xs center-text">Los datos quedan solo en este teléfono. Podés crear la cuenta cuando quieras desde Mis autos.</span></div>`;
-    $('#wl-acct').onclick = () => showWelcome('email');
+    $('#wl-new').onclick = () => showWelcome('email', 'new');
+    $('#wl-login').onclick = () => showWelcome('email', 'login');
     $('#wl-local').onclick = () => { db.welcomeDone = true; save(); showWelcome('car'); };
   } else if (step === 'email') {
     el.innerHTML = `<div class="wl-box col gap12">${logo}
-      <h1 class="wl-h">Tu cuenta</h1>
-      <p class="wl-p">Sin contraseñas: te mandamos un enlace por correo. Si ya tenés cuenta, es el mismo paso.</p>
+      <h1 class="wl-h">${mode === 'login' ? 'Entrar a tu cuenta' : 'Crear tu cuenta'}</h1>
+      <p class="wl-p">${mode === 'login' ? 'Escribí el correo con el que te registraste. Te mandamos un enlace para entrar, sin contraseña.' : 'Solo necesitás tu correo: te mandamos un enlace para confirmarlo, sin contraseña.'}</p>
       <label for="wl-em" class="muted xs b6">Tu correo</label>
       <input id="wl-em" class="field" type="email" inputmode="email" autocomplete="email" placeholder="nombre@gmail.com">
       <button class="next" id="wl-send">Enviarme el enlace</button>
@@ -31,7 +33,7 @@ function showWelcome(step) {
       $('#wl-send').disabled = false;
       if (ok) { db.welcomeDone = true; save(); showWelcome('code'); }
     };
-    $('#wl-back').onclick = () => showWelcome('start');
+    $('#wl-back').onclick = () => { if (db.welcomeDone) { document.getElementById('welcome').remove(); renderHome(); } else showWelcome('start'); };
   } else if (step === 'code') {
     el.innerHTML = `<div class="wl-box col gap12">${logo}
       <h1 class="wl-h">Revisá tu correo</h1>
@@ -47,7 +49,7 @@ function showWelcome(step) {
       $('#wl-go').disabled = false;
       if (ok) afterLogin();
     };
-    $('#wl-later').onclick = () => showWelcome('car');
+    $('#wl-later').onclick = () => { if (db.car && (db.car.brand || db.car.model)) closeWelcome(); else showWelcome('car'); };
   } else if (step === 'car') {
     el.innerHTML = `<div class="wl-box col gap10">
       <h1 class="wl-h">Tu auto</h1>
@@ -93,8 +95,9 @@ function renderNudge() {
   box.innerHTML = `<div class="card row center gap12 nudge">
     <span class="ico-box">${ICON.cloud}</span>
     <span class="col gap2 grow"><span class="b6 small">Tus datos están solo en este teléfono</span><span class="muted xs">Con una cuenta quedan a salvo y los ves en cualquier teléfono.</span>
-    <span class="row gap14"><button class="link left" id="ng-go" style="padding:0">Crear cuenta</button><button class="link left muted" id="ng-no" style="padding:0">Ahora no</button></span></span></div>`;
-  $('#ng-go').onclick = () => { go('car'); setTimeout(() => { const a = document.getElementById('acct'); if (a) { a.scrollIntoView({ block: 'center', behavior: 'smooth' }); const em = document.getElementById('em'); if (em) em.focus({ preventScroll: true }); } }, 350); };
+    <span class="row gap14"><button class="link left" id="ng-go" style="padding:0">Crear cuenta</button><button class="link left" id="ng-in" style="padding:0">Entrar</button><button class="link left muted" id="ng-no" style="padding:0">Ahora no</button></span></span></div>`;
+  $('#ng-in').onclick = () => showWelcome('email', 'login');
+  $('#ng-go').onclick = () => showWelcome('email', 'new');
   $('#ng-no').onclick = () => { db.nudgeUntil = Date.now() + 30 * 864e5; save(); renderNudge(); };
 }
 

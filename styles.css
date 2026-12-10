@@ -353,3 +353,4 @@ svg text{stroke:none}
 #welcome .wl-p{margin:0;color:var(--muted,#5A6772);font-size:16px;line-height:1.45}
 #welcome .link{align-self:center}
 .nudge{margin-top:-2px}
+.next.ghost{background:transparent;color:var(--green);border:2px solid var(--green)}
