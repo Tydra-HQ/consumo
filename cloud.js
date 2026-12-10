@@ -106,6 +106,8 @@ const TRIP_SKIP = ['track', 't0', 'up'];
 function tripData(t) {
   if (typeof tripVsp === 'function') tripVsp(t);
   const d = {}; for (const k in t) if (!TRIP_SKIP.includes(k)) d[k] = t[k];
+  // Ninguna ubicación sale del teléfono: el punto de partida estimado se sube sin coordenadas
+  if (d.estStart) d.estStart = { km: d.estStart.km, sec: d.estStart.sec };
   return d;
 }
 async function syncTrips(carId) {
@@ -131,7 +133,7 @@ async function syncTrips(carId) {
     const i = db.trips.findIndex((t) => t.id === r.id);
     if (r.deleted) { if (i >= 0) { db.trips.splice(i, 1); changed = true; } }
     else if (i < 0) { db.trips.push(Object.assign({}, r.data, { up: true })); changed = true; }
-    else if (db.trips[i].up) { const track = db.trips[i].track; db.trips[i] = Object.assign({}, r.data, { up: true }); if (track) db.trips[i].track = track; changed = true; }
+    else if (db.trips[i].up) { const track = db.trips[i].track, est = db.trips[i].estStart; db.trips[i] = Object.assign({}, r.data, { up: true }); if (track) db.trips[i].track = track; if (est && est.lat != null) db.trips[i].estStart = est; changed = true; }
     db.tripPull = r.updated_at;
   }
   if (changed) { db.trips.sort((a, b) => (a.start < b.start ? 1 : -1)); renderTabbars(); if (current === 'trips') renderTrips(); }
