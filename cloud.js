@@ -213,6 +213,26 @@ async function cloudSync() {
     if (syncAgain) { syncAgain = false; setTimeout(cloudSync, 500); }
   }
 }
+// Entrar sin contraseña: se manda un enlace (y código) al correo; el enlace también se puede pegar en la app
+async function sendLoginLink(email) {
+  if (!sb) { toast('Sin conexión: probá de nuevo en un rato.'); return false; }
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+  if (error) { toast('No se pudo enviar: ' + error.message); return false; }
+  pendingEmail = email; return true;
+}
+async function verifyLogin(val) {
+  let error;
+  if (/^https?:\/\//i.test(val)) {
+    // Enlace del correo pegado: se valida acá mismo, sin abrir el navegador
+    const u = new URL(val), q = new URLSearchParams(u.search), h = new URLSearchParams(u.hash.slice(1));
+    if (h.get('access_token') && h.get('refresh_token')) ({ error } = await sb.auth.setSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token') }));
+    else if (q.get('token_hash') || q.get('token')) ({ error } = await sb.auth.verifyOtp({ token_hash: q.get('token_hash') || q.get('token'), type: q.get('type') === 'signup' ? 'signup' : (q.get('type') || 'magiclink') }));
+    else error = { message: 'enlace' };
+  } else ({ error } = await sb.auth.verifyOtp({ email: pendingEmail, token: val, type: 'email' }));
+  if (error) { toast('El enlace o el código no sirve o ya venció. Pedí uno nuevo.'); return false; }
+  pendingEmail = ''; return true;
+}
+
 function setStatus(t) { cloudStatus = t; const el = document.getElementById('sync-status'); if (el) el.textContent = t; }
 
 /* ---------- Pantalla "Mi auto": cuenta, compartir, ranking, administración ---------- */
@@ -236,15 +256,7 @@ function renderCloud() {
     if (pendingEmail) {
       $('#otp-go').onclick = async () => {
         const val = $('#otp').value.trim(); if (!val) return;
-        let error;
-        if (/^https?:\/\//i.test(val)) {
-          // Enlace del correo pegado: se valida acá mismo, sin abrir el navegador
-          const u = new URL(val), q = new URLSearchParams(u.search), h = new URLSearchParams(u.hash.slice(1));
-          if (h.get('access_token') && h.get('refresh_token')) ({ error } = await sb.auth.setSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token') }));
-          else if (q.get('token_hash') || q.get('token')) ({ error } = await sb.auth.verifyOtp({ token_hash: q.get('token_hash') || q.get('token'), type: q.get('type') === 'signup' ? 'signup' : (q.get('type') || 'magiclink') }));
-          else error = { message: 'enlace' };
-        } else ({ error } = await sb.auth.verifyOtp({ email: pendingEmail, token: val, type: 'email' }));
-        if (error) toast('El enlace o el código no sirve o ya venció. Pedí uno nuevo.'); else { pendingEmail = ''; renderCloud(); }
+        if (await verifyLogin(val)) renderCloud();
       };
       $('#otp-back').onclick = () => { pendingEmail = ''; renderCloud(); };
     } else {
@@ -252,9 +264,9 @@ function renderCloud() {
         const email = $('#em').value.trim();
         if (!/^\S+@\S+\.\S+$/.test(email)) { toast('Revisá el correo.'); return; }
         $('#em-go').disabled = true;
-        const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+        const ok = await sendLoginLink(email);
         $('#em-go').disabled = false;
-        if (error) toast('No se pudo enviar: ' + error.message); else { pendingEmail = email; renderCloud(); }
+        if (ok) renderCloud();
       };
     }
     $('#share-card').classList.add('hidden'); $('#admin-card').classList.add('hidden');

@@ -112,5 +112,5 @@ function tick() {
 }
 
 // Primera vez: sin cargas y sin haber visto el tutorial
-if (!db.tourDone && !db.loads.length) setTimeout(() => { if (current === 'home') startTour(); }, 1400);
+if (!db.tourDone && !db.loads.length && db.welcomeDone) setTimeout(() => { if (current === 'home' && !document.getElementById('welcome')) startTour(); }, 1400);
 $('#tour-again').onclick = () => { db.tourDone = false; startTour(); };

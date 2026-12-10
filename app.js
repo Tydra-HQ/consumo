@@ -352,6 +352,7 @@ function renderHome() {
       <span style="font-family:Outfit,sans-serif;font-size:22px;font-weight:700;line-height:1.25">Registrá cada carga y te mostramos cuánto rinde tu auto.</span>
       <span class="lbl">Tip: empezá con el tanque lleno. Desde la siguiente carga completa ya vas a ver tu consumo.</span>`;
   }
+  if (typeof renderNudge === 'function') renderNudge();
   const cpk = currentCpk();
   $('#st-cpk').textContent = cpk ? money(cpk) : '—';
   const now = new Date();
