@@ -20,10 +20,10 @@ function showWelcome(step, mode) {
   } else if (step === 'email') {
     el.innerHTML = `<div class="wl-box col gap12">${logo}
       <h1 class="wl-h">${mode === 'login' ? 'Entrar a tu cuenta' : 'Crear tu cuenta'}</h1>
-      <p class="wl-p">${mode === 'login' ? 'Escribí el correo con el que te registraste. Te mandamos un enlace para entrar, sin contraseña.' : 'Solo necesitás tu correo: te mandamos un enlace para confirmarlo, sin contraseña.'}</p>
+      <p class="wl-p">${mode === 'login' ? 'Escribí el correo con el que te registraste. Te mandamos un código para entrar, sin contraseña.' : 'Solo necesitás tu correo: te mandamos un código para confirmarlo, sin contraseña.'}</p>
       <label for="wl-em" class="muted xs b6">Tu correo</label>
       <input id="wl-em" class="field" type="email" inputmode="email" autocomplete="email" placeholder="nombre@gmail.com">
-      <button class="next" id="wl-send">Enviarme el enlace</button>
+      <button class="next" id="wl-send">Enviarme el código</button>
       <button class="link" id="wl-back">Volver</button></div>`;
     $('#wl-send').onclick = async () => {
       const email = $('#wl-em').value.trim();
@@ -37,9 +37,9 @@ function showWelcome(step, mode) {
   } else if (step === 'code') {
     el.innerHTML = `<div class="wl-box col gap12">${logo}
       <h1 class="wl-h">Revisá tu correo</h1>
-      <p class="wl-p">Te mandamos un enlace a <b>${esc(pendingEmail)}</b>. Abrilo desde este teléfono.</p>
-      <p class="muted xs" style="margin:0">Si el enlace se abre en otra app o navegador: en el correo, mantené apretado el botón del enlace, copialo y pegalo acá (o escribí el código de 6 dígitos, si el correo lo trae).</p>
-      <input id="wl-otp" class="field" autocomplete="one-time-code" placeholder="Pegá el enlace o el código">
+      <p class="wl-p">Te mandamos un código a <b>${esc(pendingEmail)}</b>. Escribilo acá.</p>
+      <p class="muted xs" style="margin:0">El mail trae también un enlace: si lo abrís en este mismo teléfono, entrás directo.</p>
+      <input id="wl-otp" class="field wl-code" inputmode="numeric" autocomplete="one-time-code" placeholder="Código del correo">
       <button class="next" id="wl-go">Entrar</button>
       <button class="link" id="wl-later">Seguir sin cuenta por ahora</button></div>`;
     $('#wl-go').onclick = async () => {

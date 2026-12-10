@@ -245,14 +245,14 @@ function renderCloud() {
         <div class="col gap2"><span class="b6">Copia en la nube (opcional)</span><span class="muted xs">Tus cargas a salvo y en cualquier teléfono. Además podés compartir el auto.</span></div></div>
       ${pendingEmail ? `
         <p class="small" style="margin:0">Te enviamos un correo a <b>${esc(pendingEmail)}</b>. Abrí el enlace <b>desde este teléfono</b>.</p>
-        <label for="otp" class="muted xs b6">Si el enlace se abre en otra app o navegador: en el correo, mantené apretado el botón del enlace, copialo y pegalo acá (o escribí el código de 6 dígitos, si el correo lo trae).</label>
-        <div class="row gap8"><input id="otp" class="field" autocomplete="one-time-code" placeholder="Pegá el enlace o el código"><button class="btn2" id="otp-go" style="padding:0 16px">Entrar</button></div>
+        <label for="otp" class="muted xs b6">El mail trae también un enlace: si lo abrís en este mismo teléfono, entrás directo.</label>
+        <div class="row gap8"><input id="otp" class="field" autocomplete="one-time-code" placeholder="Código del correo"><button class="btn2" id="otp-go" style="padding:0 16px">Entrar</button></div>
         <button class="link left" id="otp-back">Usar otro correo</button>`
       : `
         <label for="em" class="muted xs b6">Tu correo</label>
         <input id="em" class="field" type="email" inputmode="email" autocomplete="email" placeholder="nombre@gmail.com">
-        <button class="next" id="em-go">Enviarme el enlace para entrar</button>
-        <span class="muted xs">Sin contraseñas: te llega un enlace por correo.</span>`}`;
+        <button class="next" id="em-go">Enviarme el código para entrar</button>
+        <span class="muted xs">Sin contraseñas: te llega un código por correo.</span>`}`;
     if (pendingEmail) {
       $('#otp-go').onclick = async () => {
         const val = $('#otp').value.trim(); if (!val) return;
