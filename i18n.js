@@ -532,7 +532,10 @@ const T = [
   ["Viaje descartado.","Trip discarded.","Viagem descartada.","Trajet supprimé.","Viaggio scartato.","Fahrt verworfen."],
   ["Hay una versión nueva de la app","A new version of the app is available","Há uma nova versão do app","Une nouvelle version de l’app est disponible","È disponibile una nuova versione dell’app","Neue App-Version verfügbar"],
   ["Tocá para descargarla e instalala encima: no se pierde nada.","Tap to download it and install over the current one: nothing is lost.","Toque para baixar e instalar por cima: nada se perde.","Touchez pour la télécharger et l’installer par-dessus : rien n’est perdu.","Tocca per scaricarla e installarla sopra: non si perde nulla.","Tippe zum Herunterladen und installiere darüber: Nichts geht verloren."],
-  ["Descargar","Download","Baixar","Télécharger","Scarica","Herunterladen"]
+  ["Descargar","Download","Baixar","Télécharger","Scarica","Herunterladen"],
+  ["Sumar lo que falta","Add what’s missing","Somar o que falta","Ajouter ce qui manque","Aggiungi ciò che manca","Fehlendes hinzufügen"],
+  ["Reemplazar todo","Replace everything","Substituir tudo","Tout remplacer","Sostituisci tutto","Alles ersetzen"],
+  ["Listo: # cargas, # viajes y # recorridos sumados.","Done: # refuels, # trips and # routes added.","Pronto: # abastecimentos, # viagens e # trajetos somados.","C’est fait : # pleins, # trajets et # parcours ajoutés.","Fatto: # rifornimenti, # viaggi e # percorsi aggiunti.","Fertig: # Tankungen, # Fahrten und # Strecken hinzugefügt."]
 ];
 
 /* ---------- Motor ---------- */

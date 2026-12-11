@@ -124,11 +124,38 @@ $('#file-restore').onchange = async (e) => {
   if (!nd || !Array.isArray(nd.loads)) { toast('Ese archivo no es una copia de Mi Consumo.'); return; }
   const n = nd.loads.length, nt = (nd.trips || []).length;
   sheet('¿Restaurar la copia?',
-    `<p class="small" style="margin:0">Copia del ${shortDate(d.saved)}: ${n} ${n === 1 ? 'carga' : 'cargas'} y ${nt} ${nt === 1 ? 'viaje' : 'viajes'}. Reemplaza los datos que hay ahora en este teléfono.</p>`,
-    [{ label: 'Restaurar', primary: true, run: () => {
+    `<p class="small" style="margin:0">Copia del ${shortDate(d.saved)}: ${n} ${n === 1 ? 'carga' : 'cargas'} y ${nt} ${nt === 1 ? 'viaje' : 'viajes'}.<br><b>Sumar lo que falta</b> agrega cargas, viajes y recorridos que no están en este teléfono, sin tocar lo demás. <b>Reemplazar todo</b> deja este teléfono igual a la copia.</p>`,
+    [{ label: 'Sumar lo que falta', primary: true, run: () => { mergeBackup(nd); } },
+     { label: 'Reemplazar todo', run: () => {
       nd.welcomeDone = true; nd.tourDone = true;
       try { localStorage.setItem(KEY, JSON.stringify(nd)); } catch (err) { toast('No se pudo guardar la copia.'); return; }
       location.reload();
     } }, { label: 'Cancelar' }]);
 };
 if (current === "home") renderNudge();
+
+// Suma una copia a los datos actuales: cargas y viajes que faltan, y recorridos de viajes que ya están (por ejemplo, bajados de la nube sin recorrido)
+function mergeBackup(nd) {
+  let nl = 0, nt = 0, nr = 0;
+  const merge = (dst, src) => {
+    (src.loads || []).forEach((l) => { if (!dst.loads.some((x) => x.id === l.id)) { dst.loads.push(l); (dst.dirty = dst.dirty || []).push(l.id); nl++; } });
+    dst.trips = dst.trips || [];
+    (src.trips || []).forEach((t) => {
+      const cur = dst.trips.find((x) => x.id === t.id);
+      if (!cur) { dst.trips.push(Object.assign({}, t, { up: false })); nt++; }
+      else if (!cur.track && t.track) { cur.track = t.track; if (cur.t0 == null) cur.t0 = t.t0; nr++; }
+    });
+    dst.trips.sort((a, b) => (a.start < b.start ? 1 : -1));
+  };
+  // Mismo auto: por su identificador en la nube, o el activo si la copia no tiene otros
+  const entries = [nd].concat(nd.garage || []);
+  const mine = allCars();
+  entries.forEach((e) => {
+    const target = mine.find((m) => (e.carId && m.carId === e.carId) || (e.carMeta && m.carMeta && m.carMeta.key === e.carMeta.key)) || (e === nd ? db : null);
+    if (!target) return;
+    merge(target === mine[0] ? db : target, e);
+  });
+  save(); if (typeof cloudSoon === 'function') cloudSoon();
+  renderTabbars(); if (current === 'trips') renderTrips();
+  toast(`Listo: ${nl} cargas, ${nt} viajes y ${nr} recorridos sumados.`);
+}
