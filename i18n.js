@@ -540,7 +540,17 @@ const T = [
   ["En la app instalada, la copia es tu cuenta en la nube.","In the installed app, your cloud account is the backup.","No app instalado, a cópia é sua conta na nuvem.","Dans l’app installée, la sauvegarde est votre compte cloud.","Nell’app installata, il backup è il tuo account cloud.","In der installierten App ist dein Cloud-Konto die Sicherung."],
   ["Viaje # de # · deslizá para cambiar","Trip # of # · swipe to change","Viagem # de # · deslize para trocar","Trajet # sur # · glissez pour changer","Viaggio # di # · scorri per cambiare","Fahrt # von # · wischen zum Wechseln"],
   ["Viaje más nuevo","Newer trip","Viagem mais recente","Trajet plus récent","Viaggio più recente","Neuere Fahrt"],
-  ["Viaje más viejo","Older trip","Viagem mais antiga","Trajet plus ancien","Viaggio più vecchio","Ältere Fahrt"]
+  ["Viaje más viejo","Older trip","Viagem mais antiga","Trajet plus ancien","Viaggio più vecchio","Ältere Fahrt"],
+  ["🚌 Como pasajero","🚌 As a passenger","🚌 Como passageiro","🚌 En passager","🚌 Da passeggero","🚌 Als Mitfahrer"],
+  ["Como pasajero","As a passenger","Como passageiro","En passager","Da passeggero","Als Mitfahrer"],
+  ["No cuentan en ningún auto","They don’t count for any car","Não contam em nenhum carro","Ne comptent pour aucune voiture","Non contano per nessuna auto","Zählen für kein Auto"],
+  ["No hay viajes como pasajero.","No trips as a passenger.","Não há viagens como passageiro.","Aucun trajet en passager.","Nessun viaggio da passeggero.","Keine Fahrten als Mitfahrer."],
+  ["Pasado a viajes como pasajero.","Moved to trips as a passenger.","Movida para viagens como passageiro.","Déplacé vers les trajets en passager.","Spostato nei viaggi da passeggero.","Zu Mitfahrten verschoben."],
+  ["Pasado a {}.","Moved to {}.","Movida para {}.","Déplacé vers {}.","Spostato su {}.","Verschoben zu {}."],
+  ["🚌 Viaje como pasajero: no cuenta en el consumo de ningún auto.","🚌 Trip as a passenger: it doesn’t count toward any car’s consumption.","🚌 Viagem como passageiro: não conta no consumo de nenhum carro.","🚌 Trajet en passager : il ne compte dans la consommation d’aucune voiture.","🚌 Viaggio da passeggero: non conta nel consumo di nessuna auto.","🚌 Mitfahrt: zählt bei keinem Auto zum Verbrauch."],
+  ["Lo manejé yo: pasarlo a {}","I drove: move it to {}","Eu dirigi: mover para {}","C’est moi qui conduisais : le déplacer vers {}","Guidavo io: spostalo su {}","Ich bin gefahren: zu {} verschieben"],
+  ["Fui de pasajero (colectivo, taxi, Uber…)","I was a passenger (bus, taxi, Uber…)","Fui de passageiro (ônibus, táxi, Uber…)","J’étais passager (bus, taxi, Uber…)","Ero passeggero (autobus, taxi, Uber…)","Ich war Mitfahrer (Bus, Taxi, Uber …)"],
+  ["pasajero","passenger","passageiro","passager","passeggero","Mitfahrer"]
 ];
 
 /* ---------- Motor ---------- */

@@ -241,7 +241,7 @@ function askTripCar(t, afterTrip) {
   const acts = (afterTrip ? [{ label: carName(db.car), primary: true, run: () => {} }] : [])
     .concat(others.map((g) => ({ label: carName(g.car), primary: !afterTrip && others.length === 1, run: () => moveTrip(t, g) })))
     .concat([{ label: 'Otro auto (nuevo)', run: () => { setTimeout(() => newCarForTrip(t), 250); } }])
-    .concat(afterTrip ? [{ label: 'No manejé (colectivo, taxi…)', run: () => dropTrip(t) }] : [])
+    .concat(afterTrip ? [{ label: 'Fui de pasajero (colectivo, taxi, Uber…)', run: () => toPassenger(t) }] : [])
     .concat(afterTrip ? [] : [{ label: 'Cancelar' }]);
   if (afterTrip) acts.forEach((a) => { const r = a.run; a.run = () => { const x = r && r(); setTimeout(nextAsk, 400); return x; }; });
   sheet(afterTrip ? '¿En qué auto fue?' : 'Mover el viaje',
@@ -569,18 +569,53 @@ function recentPpl() {
 const diffTxt = (est, real) => { const d = (est / real - 1) * 100; return Math.abs(d) < 1 ? 'casi exacto' : (d > 0 ? '+' : '−') + fmt(Math.abs(d), 0) + ' %'; };
 
 /* ---------- Pantalla "Mis viajes" ---------- */
+// Viajes como pasajero (colectivo, taxi, Uber…): quedan aparte, sin auto y sin contar en ningún consumo
+let tripSrc = 'car';
+const passTrips = () => (db.passTrips = db.passTrips || []);
+const srcTrips = () => (tripSrc === 'pass' ? passTrips() : db.trips);
+function toPassenger(t) {
+  db.trips = db.trips.filter((x) => x !== t);
+  if (t.up) (db.tripTomb = db.tripTomb || []).push(t.id);
+  passTrips().push(Object.assign({}, t, { include: false, kind: 'pasajero', up: false }));
+  db.passTrips.sort((a, b) => (a.start < b.start ? 1 : -1));
+  save(); if (typeof cloudSoon === 'function') cloudSoon(); renderTabbars();
+  toast('Pasado a viajes como pasajero.');
+  if (current === 'trip' || current === 'trips') go('trips'); else if (current === 'home') renderHome();
+}
+function fromPassenger(t) {
+  db.passTrips = passTrips().filter((x) => x !== t);
+  db.trips.push(Object.assign({}, t, { include: true, kind: 'auto', up: false }));
+  db.trips.sort((a, b) => (a.start < b.start ? 1 : -1));
+  save(); if (typeof cloudSoon === 'function') cloudSoon();
+  toast(`Pasado a ${carName(db.car)}.`); tripSrc = 'car'; go('trips');
+}
 function carPicker() {
-  const cars = [db].concat(otherCars());
-  if (cars.length < 2) return '';
-  return `<div class="car-pick" role="tablist" aria-label="Auto">${cars.map((e, i) =>
-    `<button role="tab" aria-selected="${i === 0}" class="${i === 0 ? 'on' : ''}" data-carkey="${esc(e.carMeta.key)}">${esc(carName(e.car))}</button>`).join('')}</div>`;
+  const cars = [db].concat(otherCars()), np = passTrips().length;
+  if (cars.length < 2 && !np) return '';
+  return `<div class="car-pick" role="tablist" aria-label="Auto">${cars.map((e, i) => {
+    const on = tripSrc === 'car' && i === 0;
+    return `<button role="tab" aria-selected="${on}" class="${on ? 'on' : ''}" data-carkey="${esc(e.carMeta.key)}">${esc(carName(e.car))}</button>`;
+  }).join('')}${np ? `<button role="tab" aria-selected="${tripSrc === 'pass'}" class="${tripSrc === 'pass' ? 'on' : ''}" data-carkey="__pass">🚌 Como pasajero</button>` : ''}</div>`;
 }
 function bindCarPicker(root, then) {
-  root.querySelectorAll('[data-carkey]').forEach((b) => b.onclick = () => { if (b.dataset.carkey !== db.carMeta.key) { switchToCar(b.dataset.carkey); then(); } });
+  root.querySelectorAll('[data-carkey]').forEach((b) => b.onclick = () => {
+    const k = b.dataset.carkey;
+    if (k === '__pass') tripSrc = 'pass';
+    else { tripSrc = 'car'; if (k !== db.carMeta.key) switchToCar(k); }
+    then();
+  });
 }
 function renderTrips() {
   const body = $('#trips-body');
   const c = cfg();
+  if (tripSrc === 'pass') {
+    const pl = passTrips();
+    body.innerHTML = carPicker() + `<div class="row between baseline"><h2 class="h2">Como pasajero</h2><span class="muted xs">No cuentan en ningún auto</span></div>` +
+      (pl.length ? `<div class="card trows">${pl.slice(0, 80).map(tripRow).join('')}</div>` : '<div class="empty">No hay viajes como pasajero.</div>');
+    bindCarPicker(body, renderTrips); bindTripRows(body);
+    const on = body.querySelector('.car-pick .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+    return;
+  }
   if (!db.trips.length) {
     body.innerHTML = carPicker() + `<div class="empty">${c.on ? 'Todavía no hay viajes registrados.' : 'El modo viaje está apagado. Activalo en Mi auto → Modo viaje.'}</div>`;
     bindCarPicker(body, renderTrips);
@@ -611,24 +646,26 @@ function renderTrips() {
   bindCarPicker(body, renderTrips);
   bindTripRows(body);
 }
-const KIND_ICON = { bici: '🚲', 'a pie': '🚶' };
+const KIND_ICON = { bici: '🚲', 'a pie': '🚶', pasajero: '🚌' };
 const hhmm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 // Una fila (máx. dos líneas) por viaje; toda la fila abre el detalle
 function tripRow(t) {
   const d = new Date(t.start), min = Math.max(1, Math.round((new Date(t.end) - d) / 60000));
   const e = t.kind === 'auto' ? estKml([t]) : null, l = e ? t.km / e : null, ppl = recentPpl();
   const sc = score(aggregate([t])), pause = t.track && gapsOf(t.track).length;
-  return `<button class="trow ${t.include ? '' : 'trip-off'}" data-topen="${t.id}">
+  const pas = t.kind === 'pasajero';
+  return `<button class="trow ${t.include || pas ? '' : 'trip-off'}" data-topen="${t.id}">
     <span class="col gap2 grow" style="min-width:0">
       <span class="t ellipsis">${KIND_ICON[t.kind] ? KIND_ICON[t.kind] + ' ' : ''}<span>${shortDate(d.toISOString())}</span> · ${hhmm(d)}<span class="tkm"> · <span>${fmt(t.km, 1)} km</span> · <span>${min} min</span></span></span>
       <span class="s ellipsis">${l ? `<span>${fmt(l, 1)} l</span> · ` : ''}${l && ppl ? money(l * ppl) + ' · ' : ''}<span>máx. ${Math.round(t.maxKmh)} km/h</span>${pause ? ' · <span>⚠ con pausas</span>' : ''}</span>
     </span>
-    <span class="col gap2" style="align-items:flex-end;flex-shrink:0"><span class="v">${e ? fmt(e, 1) : '—'}<small> km/l</small></span><span class="xs muted">${t.include ? (sc != null ? `<span>${sc} pts</span>` : '') : '<span>no cuenta</span>'}</span></span>
+    <span class="col gap2" style="align-items:flex-end;flex-shrink:0"><span class="v">${e ? fmt(e, 1) : '—'}<small> km/l</small></span><span class="xs muted">${pas ? '<span>pasajero</span>' : t.include ? (sc != null ? `<span>${sc} pts</span>` : '') : '<span>no cuenta</span>'}</span></span>
     <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
   </button>`;
 }
 function bindTripRows(root) {
-  root.querySelectorAll('[data-topen]').forEach((b) => b.onclick = () => { tripView = b.dataset.topen; go('trip'); });
+  const fromHome = root.id === 'home-trips';
+  root.querySelectorAll('[data-topen]').forEach((b) => b.onclick = () => { if (fromHome) tripSrc = 'car'; tripView = b.dataset.topen; go('trip'); });
 }
 
 /* ---------- Inicio: el consumo de los viajes, junto con el de los tanques ---------- */
@@ -703,7 +740,7 @@ function renderHomeTrips() {
   box.innerHTML = `<div class="row between baseline"><h2 class="h2">Últimos viajes</h2>${db.trips.length ? '<button class="link" data-go="trips">Ver todo</button>' : ''}</div>` +
     (list.length ? `<div class="card trows">${list.map(tripRow).join('')}</div>` : '<div class="empty">Todavía no hay viajes registrados.</div>');
   bindTripRows(box);
-  const vt = box.querySelector('[data-go]'); if (vt) vt.onclick = () => go('trips');
+  const vt = box.querySelector('[data-go]'); if (vt) vt.onclick = () => { tripSrc = 'car'; go('trips'); };
   return true;
 }
 
@@ -715,9 +752,9 @@ function instColor(kml, K) { // verde = rinde más que tu promedio; rojo = mucho
 }
 // Ir al viaje anterior/siguiente (la lista va del más nuevo al más viejo)
 function stepTrip(dir) {
-  const i = db.trips.findIndex((x) => x.id === tripView), j = i + dir;
-  if (i < 0 || j < 0 || j >= db.trips.length) return;
-  tripView = db.trips[j].id;
+  const L = srcTrips(), i = L.findIndex((x) => x.id === tripView), j = i + dir;
+  if (i < 0 || j < 0 || j >= L.length) return;
+  tripView = L[j].id;
   const box = $('#trip-body'); box.classList.remove('slide-l', 'slide-r'); void box.offsetWidth;
   box.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
   renderTripDetail(); const sc = $('#s-trip .scroll'); if (sc) sc.scrollTop = 0;
@@ -736,7 +773,7 @@ function stepTrip(dir) {
   }, { passive: true });
 })();
 function tripNav(t) {
-  const idx = db.trips.indexOf(t), N = db.trips.length;
+  const idx = srcTrips().indexOf(t), N = srcTrips().length;
   return N > 1 ? `<div class="row between center trip-nav">
       <button class="icon-nav" data-step="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Viaje más nuevo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
       <span class="xs muted">Viaje <span>${idx + 1}</span> de <span>${N}</span> · deslizá para cambiar</span>
@@ -744,23 +781,35 @@ function tripNav(t) {
 }
 function bindTripNav(body) { body.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => stepTrip(+b.dataset.step)); }
 function renderTripDetail() {
-  const t = db.trips.find((x) => x.id === tripView);
+  const t = srcTrips().find((x) => x.id === tripView);
   const body = $('#trip-body');
   if (!t) { body.innerHTML = '<div class="empty">Este viaje ya no existe.</div>'; return; }
-  const ctl = `<div class="card col gap8">
+  const pass = tripSrc === 'pass';
+  const ctl = pass ? `<div class="card col gap8">
+      <span class="small">🚌 Viaje como pasajero: no cuenta en el consumo de ningún auto.</span>
+      <button class="link left" id="t-back" style="padding:0;min-height:36px">Lo manejé yo: pasarlo a ${esc(carName(db.car))}</button>
+      <button class="link left" id="t-del" style="padding:0;min-height:36px;color:#B3261E">Borrar viaje</button></div>` : `<div class="card col gap8">
       <label class="row center gap10 xs" style="cursor:pointer"><input type="checkbox" id="t-inc" ${t.include ? 'checked' : ''} style="width:20px;height:20px;accent-color:#0B6E5A"> Manejé yo este auto (contar en la evaluación)</label>
       ${otherCars().length ? '<button class="link left" id="t-move" style="padding:0;min-height:36px">Mover a otro auto</button>' : '<button class="link left" id="t-move" style="padding:0;min-height:36px">Fue en otro auto</button>'}
+      <button class="link left" id="t-pass" style="padding:0;min-height:36px">Fui de pasajero (colectivo, taxi, Uber…)</button>
       <button class="link left" id="t-del" style="padding:0;min-height:36px;color:#B3261E">Borrar viaje</button></div>`;
   const bindCtl = () => {
+    if (pass) {
+      $('#t-back').onclick = () => fromPassenger(t);
+      $('#t-del').onclick = () => sheet('¿Borrar este viaje?', '<p class="muted small" style="margin:0">No se puede deshacer.</p>',
+        [{ label: 'Borrar', primary: true, run: () => { db.passTrips = passTrips().filter((x) => x !== t); save(); go('trips'); } }, { label: 'Cancelar' }]);
+      return;
+    }
     $('#t-inc').onchange = (ev) => { t.include = ev.target.checked; t.up = false; save(); cloudSoon(); };
     $('#t-move').onclick = () => askTripCar(t, false);
+    $('#t-pass').onclick = () => toPassenger(t);
     $('#t-del').onclick = () => sheet('¿Borrar este viaje?', '<p class="muted small" style="margin:0">No se puede deshacer.</p>',
       [{ label: 'Borrar', primary: true, run: () => { db.trips = db.trips.filter((x) => x.id !== t.id); (db.tripTomb = db.tripTomb || []).push(t.id); save(); cloudSoon(); go('trips'); } }, { label: 'Cancelar' }]);
   };
   if (!t.track || t.track.length < 4) {
     const e = t.kind === 'auto' ? estKml([t]) : null, d0 = new Date(t.start);
     body.innerHTML = tripNav(t) + `<div class="card col gap6"><span class="b6"><span>${shortDate(d0.toISOString())}</span> · ${hhmm(d0)} · <span>${fmt(t.km, 1)} km</span></span>
-      ${e ? `<span class="small">Consumo estimado <b>${fmt(e, 1)} km/l</b></span>` : ''}
+      ${e && !pass ? `<span class="small">Consumo estimado <b>${fmt(e, 1)} km/l</b></span>` : ''}
       <span class="muted xs">Este viaje no tiene recorrido guardado (se guarda el de los últimos 30 viajes).</span></div>` + ctl;
     bindCtl(); bindTripNav(body); return;
   }
@@ -778,7 +827,7 @@ function renderTripDetail() {
   body.innerHTML = tripNav(t) + `
     <div class="card col gap6">
       <span class="b6">${shortDate(d.toISOString())} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${fmt(t.km, 1)} km · ${Math.round((new Date(t.end) - d) / 60000)} min</span>
-      <span class="small">Consumo estimado <b>${est ? fmt(est, 1) + ' km/l' : '—'}</b>${est && ppl ? ' · ' + money(t.km / est * ppl) : ''} · puntaje ${score(aggregate([t])) ?? '—'}/100</span>
+      ${pass ? '<span class="small">🚌 Como pasajero</span>' : `<span class="small">Consumo estimado <b>${est ? fmt(est, 1) + ' km/l' : '—'}</b>${est && ppl ? ' · ' + money(t.km / est * ppl) : ''} · puntaje ${score(aggregate([t])) ?? '—'}/100</span>`}
     </div>
     ${t.estStart ? `<div class="card col gap4"><span class="b6">Inicio estimado: ${fmt(t.estStart.km, 1)} km · ${Math.max(1, Math.round(t.estStart.sec / 60))} min</span>
       <span class="small muted">El teléfono tardó un poco en darse cuenta de que ibas en auto. Ese primer tramo se calculó por el camino más probable y está sumado a los km y al consumo (línea punteada en el mapa).</span></div>` : ''}
