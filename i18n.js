@@ -535,7 +535,9 @@ const T = [
   ["Descargar","Download","Baixar","Télécharger","Scarica","Herunterladen"],
   ["Sumar lo que falta","Add what’s missing","Somar o que falta","Ajouter ce qui manque","Aggiungi ciò che manca","Fehlendes hinzufügen"],
   ["Reemplazar todo","Replace everything","Substituir tudo","Tout remplacer","Sostituisci tutto","Alles ersetzen"],
-  ["Listo: # cargas, # viajes y # recorridos sumados.","Done: # refuels, # trips and # routes added.","Pronto: # abastecimentos, # viagens e # trajetos somados.","C’est fait : # pleins, # trajets et # parcours ajoutés.","Fatto: # rifornimenti, # viaggi e # percorsi aggiunti.","Fertig: # Tankungen, # Fahrten und # Strecken hinzugefügt."]
+  ["Listo: # cargas, # viajes y # recorridos sumados.","Done: # refuels, # trips and # routes added.","Pronto: # abastecimentos, # viagens e # trajetos somados.","C’est fait : # pleins, # trajets et # parcours ajoutés.","Fatto: # rifornimenti, # viaggi e # percorsi aggiunti.","Fertig: # Tankungen, # Fahrten und # Strecken hinzugefügt."],
+  ["Copia guardada en Descargas: {}","Backup saved to Downloads: {}","Cópia salva em Downloads: {}","Sauvegarde enregistrée dans Téléchargements : {}","Backup salvato in Download: {}","Sicherung unter Downloads gespeichert: {}"],
+  ["En la app instalada, la copia es tu cuenta en la nube.","In the installed app, your cloud account is the backup.","No app instalado, a cópia é sua conta na nuvem.","Dans l’app installée, la sauvegarde est votre compte cloud.","Nell’app installata, il backup è il tuo account cloud.","In der installierten App ist dein Cloud-Konto die Sicherung."]
 ];
 
 /* ---------- Motor ---------- */

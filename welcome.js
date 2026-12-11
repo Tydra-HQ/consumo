@@ -105,15 +105,17 @@ function renderNudge() {
 $('#btn-backup').onclick = () => {
   const data = JSON.stringify({ app: 'mi-consumo', version: 1, saved: new Date().toISOString(), db });
   const name = 'mi-consumo-copia-' + new Date().toISOString().slice(0, 10) + '.json';
-  const file = new File([data], name, { type: 'application/json' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    navigator.share({ files: [file], title: 'Copia de Mi Consumo' }).catch(() => {});
-  } else {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
-    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    if (typeof NATIVE !== 'undefined' && NATIVE) toast('Si no se descargó, usá la cuenta en la nube: en la app instalada es la forma de tener copia.');
-    else toast('Copia guardada en Descargas.');
+  // Descarga directa (Chrome no deja compartir archivos .json); en la app instalada se ofrece compartir como texto
+  if (typeof NATIVE !== 'undefined' && NATIVE) {
+    const file = new File([data], name.replace('.json', '.txt'), { type: 'text/plain' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Copia de Mi Consumo' }).catch(() => {}); return; }
+    toast('En la app instalada, la copia es tu cuenta en la nube.'); return;
   }
+  const a = document.createElement('a');
+  a.href = 'data:application/octet-stream;base64,' + btoa(unescape(encodeURIComponent(data)));
+  a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000);
+  toast('Copia guardada en Descargas: ' + name);
 };
 $('#btn-restore').onclick = () => $('#file-restore').click();
 $('#file-restore').onchange = async (e) => {
