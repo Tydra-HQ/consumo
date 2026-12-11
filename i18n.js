@@ -527,7 +527,9 @@ const T = [
   ["Otro auto (nuevo)","Another car (new)","Outro carro (novo)","Autre voiture (nouvelle)","Altra auto (nuova)","Anderes Auto (neu)"],
   ["Viaje pasado a {}.","Trip moved to {}.","Viagem movida para {}.","Trajet déplacé vers {}.","Viaggio spostato su {}.","Fahrt verschoben zu {}."],
   ["Viaje del # a las {} · # km.","Trip on # at {} · # km.","Viagem de # às {} · # km.","Trajet du # à {} · # km.","Viaggio del # alle {} · # km.","Fahrt am # um {} · # km."],
-  ["Se guardó en {}.","It was saved to {}.","Foi salva em {}.","Enregistré dans {}.","Salvato in {}.","Gespeichert bei {}."]
+  ["Se guardó en {}.","It was saved to {}.","Foi salva em {}.","Enregistré dans {}.","Salvato in {}.","Gespeichert bei {}."],
+  ["No manejé (colectivo, taxi…)","I wasn’t driving (bus, taxi…)","Não dirigi (ônibus, táxi…)","Je ne conduisais pas (bus, taxi…)","Non guidavo (autobus, taxi…)","Ich bin nicht gefahren (Bus, Taxi …)"],
+  ["Viaje descartado.","Trip discarded.","Viagem descartada.","Trajet supprimé.","Viaggio scartato.","Fahrt verworfen."]
 ];
 
 /* ---------- Motor ---------- */

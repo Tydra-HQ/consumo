@@ -210,9 +210,16 @@ function askTripCar(t, afterTrip) {
   const acts = (afterTrip ? [{ label: carName(db.car), primary: true, run: () => {} }] : [])
     .concat(others.map((g) => ({ label: carName(g.car), primary: !afterTrip && others.length === 1, run: () => moveTrip(t, g) })))
     .concat([{ label: 'Otro auto (nuevo)', run: () => { setTimeout(() => newCarForTrip(t), 250); } }])
+    .concat(afterTrip ? [{ label: 'No manejé (colectivo, taxi…)', run: () => dropTrip(t) }] : [])
     .concat(afterTrip ? [] : [{ label: 'Cancelar' }]);
   sheet(afterTrip ? '¿En qué auto fue?' : 'Mover el viaje',
     `<p class="small" style="margin:0">Viaje del <span>${shortDate(d.toISOString())}</span> a las ${hhmm(d)} · <span>${fmt(t.km, 1)} km</span>.${afterTrip ? ' Se guardó en ' + esc(carName(db.car)) + '.' : ''}</p>`, acts);
+}
+function dropTrip(t) {
+  db.trips = db.trips.filter((x) => x !== t);
+  if (t.up) (db.tripTomb = db.tripTomb || []).push(t.id);
+  save(); if (typeof cloudSoon === 'function') cloudSoon(); renderTabbars();
+  toast('Viaje descartado.'); if (current === 'home') renderHome(); else if (current === 'trips') renderTrips();
 }
 // Auto nuevo para un viaje: se crea el auto (queda activo) y el viaje pasa a él
 function newCarForTrip(t) {
@@ -294,7 +301,7 @@ async function natImport() {
       db.trips.forEach((x, i) => { if (i >= 30 && x.track) { tripVsp(x); delete x.track; } });
       save(); if (typeof cloudSoon === 'function') cloudSoon();
       await nat('ack', { ids: done });
-      if (otherCars().length) { const auto = db.trips.filter((x) => done.includes(x.id) && x.mode === 'auto' && x.kind === 'auto'); if (auto.length) setTimeout(() => askTripCar(auto[0], true), 800); }
+      { const auto = db.trips.filter((x) => done.includes(x.id) && x.mode === 'auto' && x.kind === 'auto'); if (auto.length) setTimeout(() => askTripCar(auto[0], true), 800); }
       renderTabbars(); if (current === 'trips') renderTrips(); if (current === 'home') renderHome();
     }
   } catch (e) { /* se reintenta en la próxima actualización */ } finally { natBusy = false; }

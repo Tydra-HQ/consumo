@@ -36,6 +36,16 @@ public class TripService extends Service {
     private LocationCallback cb;
     private long stoppedSince = 0, startedAt = 0, lastNotif = 0;
     private boolean moved = false;
+    private Location prev;
+    private final android.os.Handler watchdog = new android.os.Handler(Looper.getMainLooper());
+    // Si el GPS deja de mandar lecturas (bajo techo), el viaje automático se cierra igual
+    private final Runnable check = new Runnable() { @Override public void run() {
+        long last = TripStore.prefs(TripService.this).getLong("lastT", 0);
+        boolean manual = TripStore.prefs(TripService.this).getBoolean("manual", true);
+        long ref = last > 0 ? last : startedAt;
+        if (TripStore.isRecording(TripService.this) && System.currentTimeMillis() - ref > (manual ? END_MANUAL : END_AFTER_STOP)) { finishAndStop(); return; }
+        watchdog.postDelayed(this, 60_000);
+    } };
 
     static void start(Context c, boolean manual, long depT, double depLat, double depLon) {
         Intent i = new Intent(c, TripService.class).setAction(ACTION_START)
@@ -97,14 +107,20 @@ public class TripService extends Service {
         cb = new LocationCallback() {
             @Override public void onLocationResult(LocationResult r) { for (Location l : r.getLocations()) onLoc(l); }
         };
+        watchdog.removeCallbacks(check); watchdog.postDelayed(check, 60_000);
         try { fused.requestLocationUpdates(req, cb, Looper.getMainLooper()); }
         catch (SecurityException e) { finishAndStop(); }
     }
 
     private void onLoc(Location l) {
+        float acc = l.hasAccuracy() ? l.getAccuracy() : 99f;
         float v = l.hasSpeed() ? l.getSpeed() : -1f;
-        TripStore.add(this, l.getTime(), l.getLatitude(), l.getLongitude(), v, l.hasAccuracy() ? l.getAccuracy() : 99f);
+        TripStore.add(this, l.getTime(), l.getLatitude(), l.getLongitude(), v, acc);
         long now = l.getTime();
+        // Sin velocidad del GPS: se calcula con la lectura anterior. Lecturas muy imprecisas cuentan como "quieto".
+        if (v < 0 && prev != null && now > prev.getTime()) v = prev.distanceTo(l) / ((now - prev.getTime()) / 1000f);
+        if (acc > 40) v = 0;
+        if (acc <= 40) prev = l;
         boolean manual = TripStore.prefs(this).getBoolean("manual", true);
         if (v >= 0 && v < STOP_SPEED) { if (stoppedSince == 0) stoppedSince = now; }
         else if (v >= STOP_SPEED) { stoppedSince = 0; moved = true; }
@@ -121,6 +137,7 @@ public class TripService extends Service {
         stopSelfNow();
     }
     private void stopSelfNow() {
+        watchdog.removeCallbacks(check);
         if (fused != null && cb != null) fused.removeLocationUpdates(cb);
         cb = null;
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
