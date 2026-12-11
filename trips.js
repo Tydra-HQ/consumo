@@ -205,6 +205,37 @@ function moveTrip(t, to) {
   toast(`Viaje pasado a ${carName(to.car)}.`);
   if (current === 'trip' || current === 'trips') go('trips'); else if (current === 'home') renderHome();
 }
+let askQueue = [];
+function nextAsk() { const t = askQueue.shift(); if (t && db.trips.includes(t)) askTripCar(t, true); }
+// Un viaje grabado que incluye paradas largas (dejar el auto, caminar, esperar el colectivo) se separa en tramos
+function splitNative(n) {
+  const pts = n.points || [], SLOW = 2.8, PAUSE = 5 * 60000, parts = [];
+  let cur = [], slowFrom = null, slowIdx = 0;
+  const sp = (i) => { const p = pts[i]; if (p[3] >= 0) return p[3]; if (!i) return 0; const q = pts[i - 1]; return distM({ lat: q[1], lon: q[2] }, { lat: p[1], lon: p[2] }) / Math.max(1, (p[0] - q[0]) / 1000); };
+  // velocidad suavizada (promedio de ~45 s), para que un salto del GPS no cuente como movimiento
+  const win = []; let sum = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const v = pts[i][4] > 40 ? 0 : sp(i);
+    win.push([pts[i][0], v]); sum += v;
+    while (win.length && pts[i][0] - win[0][0] > 45000) sum -= win.shift()[1];
+    const avg = sum / win.length;
+    cur.push(pts[i]);
+    if (avg < SLOW) { if (slowFrom == null) { slowFrom = pts[i][0]; slowIdx = cur.length - 1; } }
+    else {
+      if (slowFrom != null && pts[i][0] - slowFrom >= PAUSE) {
+        // cortar: lo anterior a la pausa es un tramo; lo de ahora empieza otro
+        const before = cur.slice(0, slowIdx + 1), after = cur.slice(-1);
+        if (before.length > 3) parts.push(before);
+        cur = after;
+      }
+      slowFrom = null;
+    }
+  }
+  if (slowFrom != null && cur.length) cur = cur.slice(0, slowIdx + 1); // al final: se descarta la parte quieta o caminando
+  if (cur.length > 3) parts.push(cur);
+  if (parts.length <= 1) return [Object.assign({}, n, { points: parts[0] || pts })];
+  return parts.map((p, k) => ({ id: n.id + '-' + (k + 1), manual: n.manual, departure: k === 0 ? n.departure : null, points: p }));
+}
 function askTripCar(t, afterTrip) {
   const d = new Date(t.start), others = otherCars();
   const acts = (afterTrip ? [{ label: carName(db.car), primary: true, run: () => {} }] : [])
@@ -212,6 +243,7 @@ function askTripCar(t, afterTrip) {
     .concat([{ label: 'Otro auto (nuevo)', run: () => { setTimeout(() => newCarForTrip(t), 250); } }])
     .concat(afterTrip ? [{ label: 'No manejé (colectivo, taxi…)', run: () => dropTrip(t) }] : [])
     .concat(afterTrip ? [] : [{ label: 'Cancelar' }]);
+  if (afterTrip) acts.forEach((a) => { const r = a.run; a.run = () => { const x = r && r(); setTimeout(nextAsk, 400); return x; }; });
   sheet(afterTrip ? '¿En qué auto fue?' : 'Mover el viaje',
     `<p class="small" style="margin:0">Viaje del <span>${shortDate(d.toISOString())}</span> a las ${hhmm(d)} · <span>${fmt(t.km, 1)} km</span>.${afterTrip ? ' Se guardó en ' + esc(carName(db.car)) + '.' : ''}</p>`, acts);
 }
@@ -293,7 +325,10 @@ async function natImport() {
   try {
     const r = await nat('listFinished'), done = [];
     for (const n of (r.trips || [])) {
-      if (!db.trips.some((x) => x.id === n.id)) { const t = await replayNative(n); if (t) { if (!db.trips.includes(t)) db.trips.push(t); toast(`Viaje guardado: ${fmt(t.km, 1)} km.`); } }
+      if (!db.trips.some((x) => x.id === n.id || x.id.startsWith(n.id + '-'))) {
+        const parts = splitNative(n);
+        for (const part of parts) { const t = await replayNative(part); if (t) { if (!db.trips.includes(t)) db.trips.push(t); toast(`Viaje guardado: ${fmt(t.km, 1)} km.`); } }
+      }
       done.push(n.id);
     }
     if (done.length) {
@@ -301,7 +336,9 @@ async function natImport() {
       db.trips.forEach((x, i) => { if (i >= 30 && x.track) { tripVsp(x); delete x.track; } });
       save(); if (typeof cloudSoon === 'function') cloudSoon();
       await nat('ack', { ids: done });
-      { const auto = db.trips.filter((x) => done.includes(x.id) && x.mode === 'auto' && x.kind === 'auto'); if (auto.length) setTimeout(() => askTripCar(auto[0], true), 800); }
+      { const auto = db.trips.filter((x) => done.some((id) => x.id === id || x.id.startsWith(id + '-')) && x.mode === 'auto' && x.kind === 'auto')
+          .sort((a, b) => (a.start < b.start ? -1 : 1));
+        if (auto.length) { askQueue = askQueue.concat(auto); setTimeout(nextAsk, 800); } }
       renderTabbars(); if (current === 'trips') renderTrips(); if (current === 'home') renderHome();
     }
   } catch (e) { /* se reintenta en la próxima actualización */ } finally { natBusy = false; }

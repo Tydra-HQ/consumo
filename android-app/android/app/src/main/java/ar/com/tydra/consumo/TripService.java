@@ -28,6 +28,7 @@ public class TripService extends Service {
     static final String CHANNEL = "viajes";
     static final int NOTIF_ID = 41;
     static final float STOP_SPEED = 2f;                 // m/s
+    static final float SLOW_AVG = 2.8f;                 // m/s promedio (~10 km/h): por debajo, no va en auto
     static final long END_AFTER_STOP = 4 * 60_000L;     // viaje automático: termina tras 4 min detenido
     static final long END_MANUAL = 20 * 60_000L;        // viaje manual: termina solo si queda 20 min detenido
     static final long NO_MOVE_START = 6 * 60_000L;      // detección equivocada: si no se mueve en 6 min, se descarta
@@ -37,6 +38,7 @@ public class TripService extends Service {
     private long stoppedSince = 0, startedAt = 0, lastNotif = 0;
     private boolean moved = false;
     private Location prev;
+    private final java.util.ArrayDeque<float[]> recent = new java.util.ArrayDeque<>(); // [t (s), v] de los últimos 45 s
     private final android.os.Handler watchdog = new android.os.Handler(Looper.getMainLooper());
     // Si el GPS deja de mandar lecturas (bajo techo), el viaje automático se cierra igual
     private final Runnable check = new Runnable() { @Override public void run() {
@@ -122,8 +124,13 @@ public class TripService extends Service {
         if (acc > 40) v = 0;
         if (acc <= 40) prev = l;
         boolean manual = TripStore.prefs(this).getBoolean("manual", true);
-        if (v >= 0 && v < STOP_SPEED) { if (stoppedSince == 0) stoppedSince = now; }
-        else if (v >= STOP_SPEED) { stoppedSince = 0; moved = true; }
+        // Velocidad promedio de los últimos 45 s: caminar o esperar (aunque el GPS salte) cuenta como detenido
+        if (v >= 0) recent.addLast(new float[] { now / 1000f, v });
+        while (!recent.isEmpty() && now / 1000f - recent.peekFirst()[0] > 45) recent.removeFirst();
+        float sum = 0; for (float[] r : recent) sum += r[1];
+        float avg = recent.isEmpty() ? -1 : sum / recent.size();
+        if (avg >= 0 && avg < SLOW_AVG) { if (stoppedSince == 0) stoppedSince = now; }
+        else if (avg >= SLOW_AVG) { stoppedSince = 0; moved = true; }
         if (stoppedSince > 0 && now - stoppedSince > (manual ? END_MANUAL : END_AFTER_STOP)) { finishAndStop(); return; }
         if (!manual && !moved && System.currentTimeMillis() - startedAt > NO_MOVE_START) { finishAndStop(); return; }
         if (now - lastNotif > 15_000) {
