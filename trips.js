@@ -368,7 +368,7 @@ async function replayNative(n) {
 // Tramo inicial: desde donde estabas quieto hasta que el teléfono detectó el auto (camino más probable por calles)
 async function addStartEstimate(t, dep, p0) {
   if (!dep || dep.lat == null || dep.t == null) return;
-  const sec = (p0[0] - dep.t) / 1000;
+  let sec = (p0[0] - dep.t) / 1000;
   if (sec < 15 || sec > 20 * 60) return;
   const straight = distM({ lat: dep.lat, lon: dep.lon }, { lat: p0[1], lon: p0[2] }) / 1000;
   if (straight < 0.1 || straight > 15) return;
@@ -378,8 +378,14 @@ async function addStartEstimate(t, dep, p0) {
     const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${dep.lon},${dep.lat};${p0[2]},${p0[1]}?overview=false`, { signal: ctl.signal });
     const j = await r.json(); if (j.routes && j.routes[0] && j.routes[0].distance > 0) km = j.routes[0].distance / 1000;
   } catch (e) { /* sin conexión: queda la línea recta × 1,3 */ }
-  if (km / (sec / 3600) > 110) return; // no cierra con el tiempo: se descarta
-  t.estStart = { km: +km.toFixed(2), sec: Math.round(sec), lat: +dep.lat.toFixed(5), lon: +dep.lon.toFixed(5) };
+  let s2 = sec;
+  const kmh = km / (sec / 3600);
+  if (kmh < 10) return;            // demasiado lento para ir en auto (caminaba o esperaba): no se estima
+  if (kmh > 60) s2 = km / 30 * 3600; // el tiempo no cierra: se toma ciudad a 30 km/h
+  if (km > 5) return;              // un arranque no detectado nunca es tan largo
+  t.estStart = { km: +km.toFixed(2), sec: Math.round(s2), lat: +dep.lat.toFixed(5), lon: +dep.lon.toFixed(5) };
+  sec = s2;
+  dep = Object.assign({}, dep, { t: p0[0] - s2 * 1000 });
   t.km += km; t.movingSec += sec;
   t.start = new Date(dep.t).toISOString();
   t.vsp = null; tripVsp(t);
@@ -399,6 +405,12 @@ function natSettingsHtml(auto) {
     (natNewer ? `<a class="btn2" href="${APK_URL}" style="height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none">Hay una versión nueva de la app: descargar</a>` : '');
 }
 function renderNativeChip(el, c) {
+  if (natNewer && !document.getElementById('apk-new')) {
+    const b = document.createElement('a'); b.id = 'apk-new'; b.className = 'card row center gap10'; b.href = APK_URL;
+    b.style.cssText = 'text-decoration:none;color:inherit;background:#FFF4DE;margin-bottom:10px';
+    b.innerHTML = '<span class="grow col gap2"><span class="b6 small">Hay una versión nueva de la app</span><span class="xs muted">Tocá para descargarla e instalala encima: no se pierde nada.</span></span><span class="b6 small" style="color:var(--green)">Descargar</span>';
+    el.parentNode.insertBefore(b, el);
+  }
   const st = natStat;
   if (st && st.recording) {
     const min = Math.max(0, Math.round((Date.now() - st.startT) / 60000));

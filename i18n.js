@@ -529,7 +529,10 @@ const T = [
   ["Viaje del # a las {} · # km.","Trip on # at {} · # km.","Viagem de # às {} · # km.","Trajet du # à {} · # km.","Viaggio del # alle {} · # km.","Fahrt am # um {} · # km."],
   ["Se guardó en {}.","It was saved to {}.","Foi salva em {}.","Enregistré dans {}.","Salvato in {}.","Gespeichert bei {}."],
   ["No manejé (colectivo, taxi…)","I wasn’t driving (bus, taxi…)","Não dirigi (ônibus, táxi…)","Je ne conduisais pas (bus, taxi…)","Non guidavo (autobus, taxi…)","Ich bin nicht gefahren (Bus, Taxi …)"],
-  ["Viaje descartado.","Trip discarded.","Viagem descartada.","Trajet supprimé.","Viaggio scartato.","Fahrt verworfen."]
+  ["Viaje descartado.","Trip discarded.","Viagem descartada.","Trajet supprimé.","Viaggio scartato.","Fahrt verworfen."],
+  ["Hay una versión nueva de la app","A new version of the app is available","Há uma nova versão do app","Une nouvelle version de l’app est disponible","È disponibile una nuova versione dell’app","Neue App-Version verfügbar"],
+  ["Tocá para descargarla e instalala encima: no se pierde nada.","Tap to download it and install over the current one: nothing is lost.","Toque para baixar e instalar por cima: nada se perde.","Touchez pour la télécharger et l’installer par-dessus : rien n’est perdu.","Tocca per scaricarla e installarla sopra: non si perde nulla.","Tippe zum Herunterladen und installiere darüber: Nichts geht verloren."],
+  ["Descargar","Download","Baixar","Télécharger","Scarica","Herunterladen"]
 ];
 
 /* ---------- Motor ---------- */

@@ -77,7 +77,12 @@ final class TripStore {
             }
             f.delete();
         } catch (Exception ignored) {}
-        p.edit().putBoolean("rec", false).apply();
+        // Donde terminó el viaje es el punto de partida del próximo (se descarta la ubicación vieja de "quieto")
+        String la = p.getString("lastLat", ""), lo = p.getString("lastLon", "");
+        SharedPreferences.Editor e = p.edit().putBoolean("rec", false);
+        if (!la.isEmpty()) e.putString("stillLat", la).putString("stillLon", lo).putLong("stillLocT", System.currentTimeMillis());
+        else e.remove("stillLat").remove("stillLon").remove("stillLocT");
+        e.apply();
     }
 
     static JSONArray finished(Context c) {
