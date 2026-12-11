@@ -592,15 +592,18 @@ function fromPassenger(t) {
 function carPicker() {
   const cars = [db].concat(otherCars()), np = passTrips().length;
   if (cars.length < 2 && !np) return '';
-  return `<div class="car-pick" role="tablist" aria-label="Auto">${cars.map((e, i) => {
+  return `<div class="car-pick" role="tablist" aria-label="Auto"><button role="tab" aria-selected="${tripSrc === 'all'}" class="${tripSrc === 'all' ? 'on' : ''}" data-carkey="__all">Todos</button>${cars.map((e, i) => {
     const on = tripSrc === 'car' && i === 0;
     return `<button role="tab" aria-selected="${on}" class="${on ? 'on' : ''}" data-carkey="${esc(e.carMeta.key)}">${esc(carName(e.car))}</button>`;
   }).join('')}${np ? `<button role="tab" aria-selected="${tripSrc === 'pass'}" class="${tripSrc === 'pass' ? 'on' : ''}" data-carkey="__pass">🚌 Como pasajero</button>` : ''}</div>`;
 }
 function bindCarPicker(root, then) {
+  const pick = root.querySelector('.car-pick'), on = pick && pick.querySelector('.on');
+  if (on) pick.scrollLeft = Math.max(0, on.offsetLeft - (pick.clientWidth - on.offsetWidth) / 2);
   root.querySelectorAll('[data-carkey]').forEach((b) => b.onclick = () => {
     const k = b.dataset.carkey;
     if (k === '__pass') tripSrc = 'pass';
+    else if (k === '__all') tripSrc = 'all';
     else { tripSrc = 'car'; if (k !== db.carMeta.key) switchToCar(k); }
     then();
   });
@@ -608,12 +611,27 @@ function bindCarPicker(root, then) {
 function renderTrips() {
   const body = $('#trips-body');
   const c = cfg();
+  if (tripSrc === 'all') {
+    // Todos los viajes juntos, con una marca de qué auto (o pasajero) fue cada uno
+    const cars = [db].concat(otherCars()), rows = [];
+    cars.forEach((e, ci) => (e.trips || []).forEach((t) => rows.push({ t, key: e.carMeta.key, ci, name: e.car.model || e.car.brand || carName(e.car) })));
+    passTrips().forEach((t) => rows.push({ t, key: '__pass', ci: -1, name: 'Pasajero' }));
+    rows.sort((a, b) => (a.t.start < b.t.start ? 1 : -1));
+    body.innerHTML = carPicker() + `<div class="row between baseline"><h2 class="h2">Todos los viajes</h2><span class="muted xs">${rows.length} viajes</span></div>` +
+      (rows.length ? `<div class="card trows">${rows.slice(0, 120).map((r) => tripRow(r.t, r)).join('')}</div>` : '<div class="empty">Todavía no hay viajes registrados.</div>');
+    bindCarPicker(body, renderTrips);
+    body.querySelectorAll('[data-topen]').forEach((b) => b.onclick = () => {
+      const k = b.dataset.src;
+      if (k === '__pass') tripSrc = 'pass'; else { tripSrc = 'car'; if (k !== db.carMeta.key) switchToCar(k, true); }
+      tripView = b.dataset.topen; go('trip');
+    });
+    return;
+  }
   if (tripSrc === 'pass') {
     const pl = passTrips();
     body.innerHTML = carPicker() + `<div class="row between baseline"><h2 class="h2">Como pasajero</h2><span class="muted xs">No cuentan en ningún auto</span></div>` +
-      (pl.length ? `<div class="card trows">${pl.slice(0, 80).map(tripRow).join('')}</div>` : '<div class="empty">No hay viajes como pasajero.</div>');
+      (pl.length ? `<div class="card trows">${pl.slice(0, 80).map((t) => tripRow(t)).join('')}</div>` : '<div class="empty">No hay viajes como pasajero.</div>');
     bindCarPicker(body, renderTrips); bindTripRows(body);
-    const on = body.querySelector('.car-pick .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
     return;
   }
   if (!db.trips.length) {
@@ -640,7 +658,7 @@ function renderTrips() {
       ${i === 0 ? tips(s).map((t) => `<span class="xs">💡 ${t}</span>`).join('') : ''}
     </div>`;
   }).join('');
-  const list = db.trips.slice(0, 80).map(tripRow).join('');
+  const list = db.trips.slice(0, 80).map((t) => tripRow(t)).join('');
   body.innerHTML = carPicker() + `<div class="row between baseline"><h2 class="h2">Viajes</h2><span class="muted xs">Tocá un viaje para ver el detalle</span></div><div class="card trows">${list}</div>` +
     (tankHtml ? `<h2 class="h2">Por tanque</h2>${tankHtml}` : '');
   bindCarPicker(body, renderTrips);
@@ -649,14 +667,21 @@ function renderTrips() {
 const KIND_ICON = { bici: '🚲', 'a pie': '🚶', pasajero: '🚌' };
 const hhmm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 // Una fila (máx. dos líneas) por viaje; toda la fila abre el detalle
-function tripRow(t) {
+const CAR_COLORS = ['#0B6E5A', '#8E5BD6', '#E8A33D', '#3B82C4', '#C0504D'];
+function carBadge(src) {
+  if (!src) return '';
+  if (src.ci < 0) return '<span class="cbadge pas">🚌</span>';
+  const short = src.name.split(' ')[0];
+  return `<span class="cbadge" style="background:${CAR_COLORS[src.ci % CAR_COLORS.length]}">${esc(short.slice(0, 10))}</span>`;
+}
+function tripRow(t, src) {
   const d = new Date(t.start), min = Math.max(1, Math.round((new Date(t.end) - d) / 60000));
   const e = t.kind === 'auto' ? estKml([t]) : null, l = e ? t.km / e : null, ppl = recentPpl();
   const sc = score(aggregate([t])), pause = t.track && gapsOf(t.track).length;
   const pas = t.kind === 'pasajero';
-  return `<button class="trow ${t.include || pas ? '' : 'trip-off'}" data-topen="${t.id}">
+  return `<button class="trow ${t.include || pas ? '' : 'trip-off'}" data-topen="${t.id}"${src ? ` data-src="${esc(src.key)}"` : ''}>
     <span class="col gap2 grow" style="min-width:0">
-      <span class="t ellipsis">${KIND_ICON[t.kind] ? KIND_ICON[t.kind] + ' ' : ''}<span>${shortDate(d.toISOString())}</span> · ${hhmm(d)}<span class="tkm"> · <span>${fmt(t.km, 1)} km</span> · <span>${min} min</span></span></span>
+      <span class="t ellipsis">${src ? carBadge(src) : (KIND_ICON[t.kind] ? KIND_ICON[t.kind] + ' ' : '')}<span>${shortDate(d.toISOString())}</span> · ${hhmm(d)}<span class="tkm"> · <span>${fmt(t.km, 1)} km</span> · <span>${min} min</span></span></span>
       <span class="s ellipsis">${l ? `<span>${fmt(l, 1)} l</span> · ` : ''}${l && ppl ? money(l * ppl) + ' · ' : ''}<span>máx. ${Math.round(t.maxKmh)} km/h</span>${pause ? ' · <span>⚠ con pausas</span>' : ''}</span>
     </span>
     <span class="col gap2" style="align-items:flex-end;flex-shrink:0"><span class="v">${e ? fmt(e, 1) : '—'}<small> km/l</small></span><span class="xs muted">${pas ? '<span>pasajero</span>' : t.include ? (sc != null ? `<span>${sc} pts</span>` : '') : '<span>no cuenta</span>'}</span></span>
@@ -738,7 +763,7 @@ function renderHomeTrips() {
   }
   const list = db.trips.slice(0, 3);
   box.innerHTML = `<div class="row between baseline"><h2 class="h2">Últimos viajes</h2>${db.trips.length ? '<button class="link" data-go="trips">Ver todo</button>' : ''}</div>` +
-    (list.length ? `<div class="card trows">${list.map(tripRow).join('')}</div>` : '<div class="empty">Todavía no hay viajes registrados.</div>');
+    (list.length ? `<div class="card trows">${list.map((t) => tripRow(t)).join('')}</div>` : '<div class="empty">Todavía no hay viajes registrados.</div>');
   bindTripRows(box);
   const vt = box.querySelector('[data-go]'); if (vt) vt.onclick = () => { tripSrc = 'car'; go('trips'); };
   return true;
