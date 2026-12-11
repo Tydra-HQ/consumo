@@ -569,11 +569,21 @@ function recentPpl() {
 const diffTxt = (est, real) => { const d = (est / real - 1) * 100; return Math.abs(d) < 1 ? 'casi exacto' : (d > 0 ? '+' : '−') + fmt(Math.abs(d), 0) + ' %'; };
 
 /* ---------- Pantalla "Mis viajes" ---------- */
+function carPicker() {
+  const cars = [db].concat(otherCars());
+  if (cars.length < 2) return '';
+  return `<div class="car-pick" role="tablist" aria-label="Auto">${cars.map((e, i) =>
+    `<button role="tab" aria-selected="${i === 0}" class="${i === 0 ? 'on' : ''}" data-carkey="${esc(e.carMeta.key)}">${esc(carName(e.car))}</button>`).join('')}</div>`;
+}
+function bindCarPicker(root, then) {
+  root.querySelectorAll('[data-carkey]').forEach((b) => b.onclick = () => { if (b.dataset.carkey !== db.carMeta.key) { switchToCar(b.dataset.carkey); then(); } });
+}
 function renderTrips() {
   const body = $('#trips-body');
   const c = cfg();
   if (!db.trips.length) {
-    body.innerHTML = `<div class="empty">${c.on ? 'Todavía no hay viajes registrados.' : 'El modo viaje está apagado. Activalo en Mi auto → Modo viaje.'}</div>`;
+    body.innerHTML = carPicker() + `<div class="empty">${c.on ? 'Todavía no hay viajes registrados.' : 'El modo viaje está apagado. Activalo en Mi auto → Modo viaje.'}</div>`;
+    bindCarPicker(body, renderTrips);
     return;
   }
   // Por tanque: viajes incluidos entre una carga llena y la siguiente
@@ -596,8 +606,9 @@ function renderTrips() {
     </div>`;
   }).join('');
   const list = db.trips.slice(0, 80).map(tripRow).join('');
-  body.innerHTML = `<div class="row between baseline"><h2 class="h2">Viajes</h2><span class="muted xs">Tocá un viaje para ver el detalle</span></div><div class="card trows">${list}</div>` +
+  body.innerHTML = carPicker() + `<div class="row between baseline"><h2 class="h2">Viajes</h2><span class="muted xs">Tocá un viaje para ver el detalle</span></div><div class="card trows">${list}</div>` +
     (tankHtml ? `<h2 class="h2">Por tanque</h2>${tankHtml}` : '');
+  bindCarPicker(body, renderTrips);
   bindTripRows(body);
 }
 const KIND_ICON = { bici: '🚲', 'a pie': '🚶' };
@@ -702,6 +713,36 @@ function instColor(kml, K) { // verde = rinde más que tu promedio; rojo = mucho
   if (kml == null) return '#9AA6AE';
   return kml >= K * 1.15 ? '#0B6E5A' : kml >= K * 0.85 ? '#5BA48F' : kml >= K * 0.55 ? '#E8A33D' : '#D6001C';
 }
+// Ir al viaje anterior/siguiente (la lista va del más nuevo al más viejo)
+function stepTrip(dir) {
+  const i = db.trips.findIndex((x) => x.id === tripView), j = i + dir;
+  if (i < 0 || j < 0 || j >= db.trips.length) return;
+  tripView = db.trips[j].id;
+  const box = $('#trip-body'); box.classList.remove('slide-l', 'slide-r'); void box.offsetWidth;
+  box.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
+  renderTripDetail(); const sc = $('#s-trip .scroll'); if (sc) sc.scrollTop = 0;
+}
+(function () {
+  let x0 = null, y0 = 0, t0 = 0;
+  const scr = document.getElementById('s-trip'); if (!scr) return;
+  scr.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('.leaflet-container, svg, input, button')) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+  }, { passive: true });
+  scr.addEventListener('touchend', (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8 && Date.now() - t0 < 700) stepTrip(dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
+function tripNav(t) {
+  const idx = db.trips.indexOf(t), N = db.trips.length;
+  return N > 1 ? `<div class="row between center trip-nav">
+      <button class="icon-nav" data-step="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Viaje más nuevo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="xs muted">Viaje <span>${idx + 1}</span> de <span>${N}</span> · deslizá para cambiar</span>
+      <button class="icon-nav" data-step="1" ${idx === N - 1 ? 'disabled' : ''} aria-label="Viaje más viejo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>` : '';
+}
+function bindTripNav(body) { body.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => stepTrip(+b.dataset.step)); }
 function renderTripDetail() {
   const t = db.trips.find((x) => x.id === tripView);
   const body = $('#trip-body');
@@ -718,10 +759,10 @@ function renderTripDetail() {
   };
   if (!t.track || t.track.length < 4) {
     const e = t.kind === 'auto' ? estKml([t]) : null, d0 = new Date(t.start);
-    body.innerHTML = `<div class="card col gap6"><span class="b6"><span>${shortDate(d0.toISOString())}</span> · ${hhmm(d0)} · <span>${fmt(t.km, 1)} km</span></span>
+    body.innerHTML = tripNav(t) + `<div class="card col gap6"><span class="b6"><span>${shortDate(d0.toISOString())}</span> · ${hhmm(d0)} · <span>${fmt(t.km, 1)} km</span></span>
       ${e ? `<span class="small">Consumo estimado <b>${fmt(e, 1)} km/l</b></span>` : ''}
       <span class="muted xs">Este viaje no tiene recorrido guardado (se guarda el de los últimos 30 viajes).</span></div>` + ctl;
-    bindCtl(); return;
+    bindCtl(); bindTripNav(body); return;
   }
   const ser = trackSeries(t.track), ref = vspRef() || (ser.km / ser.liters), K = baseK(), scale = K / ref;
   const est = estKml([t]), ppl = recentPpl(), d = new Date(t.start);
@@ -734,7 +775,7 @@ function renderTripDetail() {
     for (let j = Math.max(0, i - 2); j <= Math.min(arr.length - 1, i + 1); j++) { d += arr[j].d; ml += arr[j].ml; }
     return { ...p, kml: Math.min(40, (d / 1000) / (ml / 1000) * scale) };
   });
-  body.innerHTML = `
+  body.innerHTML = tripNav(t) + `
     <div class="card col gap6">
       <span class="b6">${shortDate(d.toISOString())} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${fmt(t.km, 1)} km · ${Math.round((new Date(t.end) - d) / 60000)} min</span>
       <span class="small">Consumo estimado <b>${est ? fmt(est, 1) + ' km/l' : '—'}</b>${est && ppl ? ' · ' + money(t.km / est * ppl) : ''} · puntaje ${score(aggregate([t])) ?? '—'}/100</span>
@@ -748,7 +789,7 @@ function renderTripDetail() {
     <div class="card col gap6"><span class="b6">Velocidad (km/h)</span>${seriesChart(pts, (p) => p.v * 3.6, null, '#14212B', null, gaps, t.track)}</div>
     <div class="card col gap6"><span class="b6">Consumo instantáneo (km/l)</span>${seriesChart(pts, (p) => p.kml, K, null, K, gaps, t.track)}
       <span class="muted xs">La línea punteada es tu promedio (${fmt(K, 1)} km/l). Las caídas fuertes son aceleraciones; los huecos, momentos detenido (gasta en ralentí sin avanzar).</span></div>` + ctl;
-  bindCtl();
+  bindCtl(); bindTripNav(body);
   // Mapa
   setTimeout(() => {
     if (typeof L === 'undefined') return;

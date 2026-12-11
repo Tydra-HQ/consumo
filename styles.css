@@ -358,3 +358,16 @@ svg text{stroke:none}
 
 /* Hojas con teclado: la hoja nunca supera la parte visible y se desplaza por dentro */
 .sheet{max-height:var(--vvh,100dvh);overflow-y:auto;overscroll-behavior:contain}
+
+/* Mis viajes: selector de auto y navegación entre viajes */
+.car-pick{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+.car-pick button{flex:none;border:1px solid #D7DFDA;background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--ink,#14212B);min-height:40px;cursor:pointer}
+.car-pick button.on{background:var(--green);border-color:var(--green);color:#fff}
+.trip-nav{margin-top:-4px}
+.icon-nav{width:40px;height:40px;border-radius:12px;border:none;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px rgba(20,33,43,.08)}
+.icon-nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2}
+.icon-nav:disabled{opacity:.3}
+#trip-body.slide-l{animation:slideL .25s ease both}
+#trip-body.slide-r{animation:slideR .25s ease both}
+@keyframes slideL{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+@keyframes slideR{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
