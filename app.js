@@ -198,6 +198,20 @@ function toast(msg) {
   t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 3200);
 }
+// Con el teclado abierto, el alto visible se achica: la hoja se ajusta y el campo activo queda a la vista
+(function () {
+  const vv = window.visualViewport; if (!vv) return;
+  const fit = () => {
+    document.documentElement.style.setProperty('--vvh', (vv.height - 8) + 'px');
+    const bg = document.getElementById('sheet-bg');
+    if (bg) bg.style.bottom = Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + 'px';
+  };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+  document.addEventListener('focusin', (e) => {
+    if (e.target.closest && e.target.closest('.sheet') && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))
+      setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+  });
+})();
 function sheet(title, bodyHtml, actions) {
   $('#sheet-title').textContent = title;
   $('#sheet-body').innerHTML = bodyHtml;

@@ -355,3 +355,6 @@ svg text{stroke:none}
 .nudge{margin-top:-2px}
 .next.ghost{background:transparent;color:var(--green);border:2px solid var(--green)}
 .wl-code{font-size:26px;letter-spacing:6px;text-align:center;font-weight:700}
+
+/* Hojas con teclado: la hoja nunca supera la parte visible y se desplaza por dentro */
+.sheet{max-height:var(--vvh,100dvh);overflow-y:auto;overscroll-behavior:contain}
