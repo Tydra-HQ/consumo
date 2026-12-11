@@ -189,6 +189,44 @@ function renderTripChip() {
   }
 }
 
+/* ---------- ¿En qué auto fue el viaje? ---------- */
+const otherCars = () => (typeof db.garage !== 'undefined' && db.garage ? db.garage : []).filter((g) => !g.carMeta.archived);
+// Pasa un viaje del auto activo a otro auto (también en la nube, si hay cuenta)
+function moveTrip(t, to) {
+  const i = db.trips.indexOf(t); if (i < 0) return;
+  db.trips.splice(i, 1);
+  const copy = Object.assign({}, t);
+  to.trips = (to.trips || []).concat([copy]).sort((a, b) => (a.start < b.start ? 1 : -1));
+  const direct = typeof user !== 'undefined' && user && typeof sb !== 'undefined' && sb && db.carId && to.carId;
+  if (direct) {
+    sb.from('trips').update({ car_id: to.carId }).eq('id', t.id).then(({ error }) => { if (error) { copy.up = false; (db.tripTomb = db.tripTomb || []).push(t.id); save(); } });
+  } else if (t.up) { copy.up = false; (db.tripTomb = db.tripTomb || []).push(t.id); }
+  save(); renderTabbars();
+  toast(`Viaje pasado a ${carName(to.car)}.`);
+  if (current === 'trip' || current === 'trips') go('trips'); else if (current === 'home') renderHome();
+}
+function askTripCar(t, afterTrip) {
+  const d = new Date(t.start), others = otherCars();
+  const acts = (afterTrip ? [{ label: carName(db.car), primary: true, run: () => {} }] : [])
+    .concat(others.map((g) => ({ label: carName(g.car), primary: !afterTrip && others.length === 1, run: () => moveTrip(t, g) })))
+    .concat([{ label: 'Otro auto (nuevo)', run: () => { setTimeout(() => newCarForTrip(t), 250); } }])
+    .concat(afterTrip ? [] : [{ label: 'Cancelar' }]);
+  sheet(afterTrip ? '¿En qué auto fue?' : 'Mover el viaje',
+    `<p class="small" style="margin:0">Viaje del <span>${shortDate(d.toISOString())}</span> a las ${hhmm(d)} · <span>${fmt(t.km, 1)} km</span>.${afterTrip ? ' Se guardó en ' + esc(carName(db.car)) + '.' : ''}</p>`, acts);
+}
+// Auto nuevo para un viaje: se crea el auto (queda activo) y el viaje pasa a él
+function newCarForTrip(t) {
+  const fromKey = db.carMeta.key;
+  openNewCar({}, () => {
+    const from = db.garage.find((g) => g.carMeta.key === fromKey); if (!from) return;
+    const i = from.trips.findIndex((x) => x.id === t.id); if (i < 0) return;
+    const tr = from.trips.splice(i, 1)[0];
+    if (tr.up) { tr.up = false; (from.tripTomb = from.tripTomb || []).push(tr.id); }
+    db.trips = (db.trips || []).concat([tr]).sort((a, b) => (a.start < b.start ? 1 : -1));
+    save(); renderTabbars(); if (current === 'home') renderHome(); else go('trips');
+  });
+}
+
 /* ---------- App Android: el teléfono graba en segundo plano y la app procesa los viajes al abrirse ---------- */
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.nativePromise);
 const APK_URL = 'https://github.com/Tydra-HQ/consumo/releases/download/android/MiConsumo.apk';
@@ -256,6 +294,7 @@ async function natImport() {
       db.trips.forEach((x, i) => { if (i >= 30 && x.track) { tripVsp(x); delete x.track; } });
       save(); if (typeof cloudSoon === 'function') cloudSoon();
       await nat('ack', { ids: done });
+      if (otherCars().length) { const auto = db.trips.filter((x) => done.includes(x.id) && x.mode === 'auto' && x.kind === 'auto'); if (auto.length) setTimeout(() => askTripCar(auto[0], true), 800); }
       renderTabbars(); if (current === 'trips') renderTrips(); if (current === 'home') renderHome();
     }
   } catch (e) { /* se reintenta en la próxima actualización */ } finally { natBusy = false; }
@@ -613,9 +652,11 @@ function renderTripDetail() {
   if (!t) { body.innerHTML = '<div class="empty">Este viaje ya no existe.</div>'; return; }
   const ctl = `<div class="card col gap8">
       <label class="row center gap10 xs" style="cursor:pointer"><input type="checkbox" id="t-inc" ${t.include ? 'checked' : ''} style="width:20px;height:20px;accent-color:#0B6E5A"> Manejé yo este auto (contar en la evaluación)</label>
+      ${otherCars().length ? '<button class="link left" id="t-move" style="padding:0;min-height:36px">Mover a otro auto</button>' : '<button class="link left" id="t-move" style="padding:0;min-height:36px">Fue en otro auto</button>'}
       <button class="link left" id="t-del" style="padding:0;min-height:36px;color:#B3261E">Borrar viaje</button></div>`;
   const bindCtl = () => {
     $('#t-inc').onchange = (ev) => { t.include = ev.target.checked; t.up = false; save(); cloudSoon(); };
+    $('#t-move').onclick = () => askTripCar(t, false);
     $('#t-del').onclick = () => sheet('¿Borrar este viaje?', '<p class="muted small" style="margin:0">No se puede deshacer.</p>',
       [{ label: 'Borrar', primary: true, run: () => { db.trips = db.trips.filter((x) => x.id !== t.id); (db.tripTomb = db.tripTomb || []).push(t.id); save(); cloudSoon(); go('trips'); } }, { label: 'Cancelar' }]);
   };

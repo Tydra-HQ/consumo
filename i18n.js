@@ -519,7 +519,15 @@ const T = [
   ["Escribí el correo con el que te registraste. Te mandamos un código para entrar, sin contraseña.","Enter the email you signed up with. We’ll send you a code to sign in, no password.","Digite o e-mail com que você se cadastrou. Enviamos um código para entrar, sem senha.","Saisissez l’e-mail utilisé à l’inscription. Nous vous envoyons un code, sans mot de passe.","Scrivi l’e-mail con cui ti sei registrato. Ti mandiamo un codice per accedere, senza password.","Gib die E-Mail ein, mit der du dich registriert hast. Wir schicken dir einen Code, ohne Passwort."],
   ["Solo necesitás tu correo: te mandamos un código para confirmarlo, sin contraseña.","All you need is your email: we’ll send a code to confirm it, no password.","Só precisa do seu e-mail: enviamos um código para confirmar, sem senha.","Il suffit de votre e-mail : nous envoyons un code pour le confirmer, sans mot de passe.","Ti serve solo l’e-mail: ti mandiamo un codice per confermarla, senza password.","Du brauchst nur deine E-Mail: Wir schicken einen Code zur Bestätigung, ohne Passwort."],
   ["Enviarme el código para entrar","Send me the sign-in code","Enviar o código para entrar","M’envoyer le code de connexion","Inviami il codice per accedere","Anmeldecode senden"],
-  ["Sin contraseñas: te llega un código por correo.","No passwords: you get a code by email.","Sem senhas: você recebe um código por e-mail.","Sans mot de passe : vous recevez un code par e-mail.","Senza password: ricevi un codice via e-mail.","Ohne Passwort: Du bekommst einen Code per E-Mail."]
+  ["Sin contraseñas: te llega un código por correo.","No passwords: you get a code by email.","Sem senhas: você recebe um código por e-mail.","Sans mot de passe : vous recevez un code par e-mail.","Senza password: ricevi un codice via e-mail.","Ohne Passwort: Du bekommst einen Code per E-Mail."],
+  ["Mover a otro auto","Move to another car","Mover para outro carro","Déplacer vers une autre voiture","Sposta su un’altra auto","Zu anderem Auto verschieben"],
+  ["Fue en otro auto","It was in another car","Foi em outro carro","C’était dans une autre voiture","Era in un’altra auto","Es war ein anderes Auto"],
+  ["¿En qué auto fue?","Which car was it?","Em qual carro foi?","Dans quelle voiture ?","Con quale auto?","Mit welchem Auto?"],
+  ["Mover el viaje","Move the trip","Mover a viagem","Déplacer le trajet","Sposta il viaggio","Fahrt verschieben"],
+  ["Otro auto (nuevo)","Another car (new)","Outro carro (novo)","Autre voiture (nouvelle)","Altra auto (nuova)","Anderes Auto (neu)"],
+  ["Viaje pasado a {}.","Trip moved to {}.","Viagem movida para {}.","Trajet déplacé vers {}.","Viaggio spostato su {}.","Fahrt verschoben zu {}."],
+  ["Viaje del # a las {} · # km.","Trip on # at {} · # km.","Viagem de # às {} · # km.","Trajet du # à {} · # km.","Viaggio del # alle {} · # km.","Fahrt am # um {} · # km."],
+  ["Se guardó en {}.","It was saved to {}.","Foi salva em {}.","Enregistré dans {}.","Salvato in {}.","Gespeichert bei {}."]
 ];
 
 /* ---------- Motor ---------- */
