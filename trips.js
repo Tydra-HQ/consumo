@@ -317,6 +317,11 @@ async function natStart() {
   await nat('start'); toast('Viaje iniciado. Podés bloquear el teléfono o usar otras apps.');
   natRefresh();
 }
+// Al guardar una carga se cierra el viaje en curso: lo manejado antes queda en el tanque anterior
+function endTripForLoad() {
+  if (NATIVE) { if (natStat && natStat.recording) natStop(); return; }
+  if (trip) endTrip(true);
+}
 async function natStop() { await nat('stop'); setTimeout(() => natRefresh(), 1500); }
 
 // Procesa los viajes que grabó el teléfono con el mismo cálculo que la versión web

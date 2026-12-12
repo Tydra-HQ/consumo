@@ -10,8 +10,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="leaflet.css?v=47">
-<link rel="stylesheet" href="styles.css?v=47">
+<link rel="stylesheet" href="leaflet.css?v=48">
+<link rel="stylesheet" href="styles.css?v=48">
 </head>
 <body>
 <main id="app">
@@ -112,13 +112,34 @@
 </section>
 
 <!-- ============ PASO 2 ============ -->
+<section class="screen" id="s-step3">
+  <div class="pad col gap14">
+    <div class="row center gap12">
+      <button class="back" data-go="step1" aria-label="Volver al paso 1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="muted small b6">Paso 2 de 3</span>
+    </div>
+    <div class="progress" data-step="2"><i></i><i></i><i></i></div>
+    <h1 class="h1 big slide">¿Qué marca el cuentakilómetros?</h1>
+  </div>
+  <div class="odo rise d1">
+    <div class="row baseline gap8"><span class="odo-num" id="odo-num">0</span><span class="odo-unit">km</span></div>
+    <span class="odo-tag" id="odo-tag"></span>
+  </div>
+  <span class="muted xs center-text mt8" id="odo-last"></span>
+  <div class="keypad rise d2" id="keypad"></div>
+  <div class="foot">
+    <button class="next" id="save">Siguiente <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+</section>
+
+<!-- ============ PASO 3: combustible ============ -->
 <section class="screen" id="s-step2">
   <div class="pad col gap14 grow scroll">
     <div class="row center gap12">
-      <button class="back" data-go="step1" aria-label="Volver al paso 1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-      <span class="muted small b6 ellipsis" id="step2-where">Paso 2 de 3</span>
+      <button class="back" data-go="step3" aria-label="Volver al paso 2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="muted small b6 ellipsis" id="step2-where">Paso 3 de 3</span>
     </div>
-    <div class="progress" data-step="2"><i></i><i></i><i></i></div>
+    <div class="progress" data-step="3"><i></i><i></i><i></i></div>
     <h1 class="h1 big slide">¿Cuánto cargaste?</h1>
 
     <div class="row center between card rise d1" style="padding:10px 14px">
@@ -136,17 +157,17 @@
 
     <div class="grid2 rise d2">
       <div class="col gap6">
-        <label for="in-liters" class="muted small b6">Litros</label>
-        <input id="in-liters" class="field bigfield" inputmode="decimal" autocomplete="off" placeholder="0">
+        <label for="in-ppl" class="muted small b6" id="lbl-ppl">Precio por litro ($)</label>
+        <input id="in-ppl" class="field bigfield" inputmode="decimal" autocomplete="off" placeholder="0">
       </div>
       <div class="col gap6">
-        <label for="in-total" class="muted small b6" id="lbl-total">Total pagado ($)</label>
-        <input id="in-total" class="field bigfield" inputmode="decimal" autocomplete="off" placeholder="0">
+        <label for="in-liters" class="muted small b6">Litros</label>
+        <input id="in-liters" class="field bigfield" inputmode="decimal" autocomplete="off" placeholder="0">
       </div>
     </div>
 
     <div class="card row center gap10 hidden" id="price-hint" style="padding:10px 14px"></div>
-    <div class="pill-info rise d3"><span>Precio por litro</span><strong id="ppl">—</strong></div>
+    <div class="pill-info rise d3"><span>Total pagado</span><strong id="tot">—</strong></div>
 
     <div class="card row center gap14 rise d4">
       <div class="col gap2 grow">
@@ -157,28 +178,7 @@
     </div>
   </div>
   <div class="foot">
-    <button class="next" id="next2" disabled>Siguiente <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-  </div>
-</section>
-
-<!-- ============ PASO 3 ============ -->
-<section class="screen" id="s-step3">
-  <div class="pad col gap14">
-    <div class="row center gap12">
-      <button class="back" data-go="step2" aria-label="Volver al paso 2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-      <span class="muted small b6">Paso 3 de 3</span>
-    </div>
-    <div class="progress" data-step="3"><i></i><i></i><i></i></div>
-    <h1 class="h1 big slide">¿Qué marca el cuentakilómetros?</h1>
-  </div>
-  <div class="odo rise d1">
-    <div class="row baseline gap8"><span class="odo-num" id="odo-num">0</span><span class="odo-unit">km</span></div>
-    <span class="odo-tag" id="odo-tag"></span>
-  </div>
-  <span class="muted xs center-text mt8" id="odo-last"></span>
-  <div class="keypad rise d2" id="keypad"></div>
-  <div class="foot">
-    <button class="next amber" id="save">
+    <button class="next amber" id="next2" disabled>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg> Guardar y calcular
     </button>
   </div>
@@ -324,14 +324,14 @@
 </div>
 <div class="toast hidden" id="toast" role="status"></div>
 </main>
-<script src="leaflet.js?v=47"></script>
-<script src="i18n.js?v=47"></script>
-<script src="app.js?v=47"></script>
-<script src="cars.js?v=47"></script>
-<script src="supabase.js?v=47"></script>
-<script src="cloud.js?v=47"></script>
-<script src="trips.js?v=47"></script>
-<script src="tour.js?v=47"></script>
-<script src="welcome.js?v=47"></script>
+<script src="leaflet.js?v=48"></script>
+<script src="i18n.js?v=48"></script>
+<script src="app.js?v=48"></script>
+<script src="cars.js?v=48"></script>
+<script src="supabase.js?v=48"></script>
+<script src="cloud.js?v=48"></script>
+<script src="trips.js?v=48"></script>
+<script src="tour.js?v=48"></script>
+<script src="welcome.js?v=48"></script>
 </body>
 </html>

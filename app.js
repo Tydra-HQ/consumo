@@ -281,7 +281,7 @@ function odoBounds(day) {
 
 /* ---------------- Navegación ---------------- */
 const SCREENS = { home: 's-home', step1: 's-step1', step2: 's-step2', step3: 's-step3', done: 's-done', history: 's-history', car: 's-car', trips: 's-trips', trip: 's-trip' };
-const ORDER = ['home', 'step1', 'step2', 'step3', 'done', 'history', 'trips', 'trip', 'car'];
+const ORDER = ['home', 'step1', 'step3', 'step2', 'done', 'history', 'trips', 'trip', 'car'];
 let current = null;
 function go(name) {
   const back = current && ORDER.indexOf(name) < ORDER.indexOf(current);
@@ -332,7 +332,7 @@ renderTabbars();
 const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 // Combustible por defecto: el habitual del auto; si no, el último elegido
 const prefFuel = () => (FUELS.includes(db.car.fuel) ? db.car.fuel : FUELS.includes(db.lastFuel) ? db.lastFuel : FUELS[0]);
-const newDraft = () => ({ date: todayStr(), manualPick: false, station: null, fuel: prefFuel(), liters: '', total: '', full: true, odo: '', pos: null });
+const newDraft = () => ({ date: todayStr(), manualPick: false, station: null, fuel: prefFuel(), ppl: '', liters: '', total: '', full: true, odo: '', pos: null });
 let draft = newDraft();
 
 /* ---------------- INICIO ---------------- */
@@ -567,7 +567,7 @@ function renderOptions(sel, list) {
     ${draft.station && draft.station.id === s.id ? '<button class="next next-inline" type="button">Siguiente <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' : ''}
     </div>`).join('');
   box.querySelectorAll('.opt').forEach((b) => b.onclick = () => pickStation(list[+b.dataset.i], sel !== '#near-list'));
-  box.querySelectorAll('.next-inline').forEach((b) => b.onclick = () => go('step2'));
+  box.querySelectorAll('.next-inline').forEach((b) => b.onclick = () => go('step3'));
 }
 function pickStation(item, fromSearch) {
   draft.station = item.s;
@@ -608,7 +608,7 @@ function correctStation(s) {
 function updateNext1() {
   $('#next1').disabled = !draft.station;
 }
-$('#next1').onclick = () => go('step2');
+$('#next1').onclick = () => go('step3');
 $('#btn-search').onclick = () => { $('#search-box').classList.remove('hidden'); $('#search-input').focus(); };
 
 let searchList = [];
@@ -658,7 +658,7 @@ function hideHere() {
   $('#here').classList.add('hidden');
   ['#pick-list', '#foot1'].forEach((q) => $(q).classList.remove('hidden'));
 }
-$('#here-yes').onclick = () => go('step2');
+$('#here-yes').onclick = () => go('step3');
 $('#here-no').onclick = () => { draft.manualPick = true; draft.station = null; showNear(); };
 
 // Vos y la estación elegida, los dos en pantalla (solo se reencuadra si alguno quedó afuera, o al elegir)
@@ -828,18 +828,20 @@ function updateRoute() {
   a.classList.remove('hidden');
 }
 
-/* ---------------- PASO 2: combustible ---------------- */
+/* ---------------- PASO 3: combustible ---------------- */
 function renderStep2() {
   if (!FUELS.includes(draft.fuel)) draft.fuel = prefFuel(); // cambió el país o el auto
-  $('#lbl-total').textContent = `Total pagado (${CUR_SYM[COUNTRIES[COUNTRY].cur]})`;
-  $('#step2-where').textContent = 'Paso 2 de 3 · ' + (draft.station ? stationLabel(draft.station) : '');
+  $('#lbl-ppl').textContent = `Precio por litro (${CUR_SYM[COUNTRIES[COUNTRY].cur]})`;
+  $('#step2-where').textContent = 'Paso 3 de 3 · ' + (draft.station ? stationLabel(draft.station) : '');
   $('#fuel-hint').textContent = draft.fuel === db.car.fuel ? 'Tu combustible habitual' : db.lastFuel && draft.fuel === db.lastFuel ? 'Como la última vez' : '';
   $('#fuel-pills').style.gridTemplateColumns = `repeat(${FUELS.length > 4 ? 3 : 4}, minmax(0, 1fr))`;
   $('#fuel-pills').innerHTML = FUELS.map((f) => `<button class="pill ${f === draft.fuel ? 'sel' : ''}" aria-pressed="${f === draft.fuel}">${f}</button>`).join('');
   $$('#fuel-pills .pill').forEach((b, i) => b.onclick = () => { draft.fuel = FUELS[i]; renderStep2(); });
   $('#in-date').value = draft.date; $('#in-date').max = todayStr();
+  if (!draft.ppl) { const sp = stationPrice(); if (sp) draft.ppl = String(sp).replace('.', ','); }
+  $('#in-ppl').value = draft.ppl || '';
+  $('#in-ppl').placeholder = lastPpl() ? fmtIn(lastPpl()) : '0';
   $('#in-liters').value = draft.liters;
-  $('#in-total').value = draft.total;
   setToggle(draft.full);
   calcPpl();
 }
@@ -852,40 +854,48 @@ function stationPrice(st, fuel) {
 }
 function renderPriceHint() {
   const box = $('#price-hint'), p = stationPrice();
-  if (!p) { box.classList.add('hidden'); return; }
-  const l = parseNum(draft.liters);
+  if (!p || parseNum(draft.ppl) === p) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
   box.innerHTML = `<span class="grow">Precio oficial hoy: <b>${money(p)}/l</b>${pricesDate ? '<br><span class="xs muted">Ministerio, ' + esc(pricesDate.split(' ')[0]) + '</span>' : ''}</span>` +
-    (l > 0 && !parseNum(draft.total) ? `<button class="btn2" id="use-price" style="padding:0 12px;height:40px">Total: ${money(l * p)}</button>` : '');
-  const b = $('#use-price');
-  if (b) b.onclick = () => { $('#in-total').value = String((Math.round(l * p * 100) / 100)).replace('.', ','); calcPpl(); };
+    `<button class="btn2" id="use-price" style="padding:0 12px;height:40px">Usar</button>`;
+  $('#use-price').onclick = () => { $('#in-ppl').value = fmtIn(p); calcPpl(); };
 }
+// último precio por litro pagado con este combustible (sugerencia en el campo vacío)
+function lastPpl() {
+  const l = db.loads.filter((x) => x.fuel === draft.fuel && x.liters > 0 && x.cur === COUNTRIES[COUNTRY].cur).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  return l ? Math.round(l.total / l.liters * 100) / 100 : 0;
+}
+function fmtIn(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
+// Precio por litro × litros = total (lo calcula la app)
 function calcPpl() {
-  draft.liters = $('#in-liters').value; draft.total = $('#in-total').value;
-  const l = parseNum(draft.liters), t = parseNum(draft.total);
-  const ok = l > 0 && t > 0;
-  $('#ppl').textContent = ok ? money(t / l) : '—';
-  $('#next2').disabled = !ok;
+  draft.ppl = $('#in-ppl').value; draft.liters = $('#in-liters').value;
+  const p = parseNum(draft.ppl), l = parseNum(draft.liters);
+  const ok = p > 0 && l > 0;
+  draft.total = ok ? fmtIn(p * l) : '';
+  $('#tot').textContent = ok ? money(Math.round(p * l * 100) / 100) : '—';
+  $('#next2').disabled = !ok || !draft.odo;
   renderPriceHint();
 }
+$('#in-ppl').addEventListener('input', calcPpl);
 $('#in-liters').addEventListener('input', calcPpl);
 $('#in-date').addEventListener('change', (e) => { draft.date = e.target.value && e.target.value <= todayStr() ? e.target.value : todayStr(); e.target.value = draft.date; });
-$('#in-total').addEventListener('input', calcPpl);
 function setToggle(on) {
   const t = $('#tg-full'); t.classList.toggle('on', on); t.setAttribute('aria-checked', on);
 }
 $('#tg-full').onclick = () => { draft.full = !draft.full; setToggle(draft.full); };
 $('#next2').onclick = () => {
+  const n = parseInt(draft.odo || '0', 10), bd = odoBounds(draft.date);
+  if (!n || (bd.lo && n <= bd.lo) || n >= bd.hi) { toast('Revisá el kilometraje: no coincide con la fecha elegida.'); go('step3'); return; }
   const l = parseNum(draft.liters), tank = parseNum(db.car.tank);
   if (tank > 0 && l > tank * 1.1) {
     sheet('¿Revisamos los litros?', `<p class="muted small" style="margin:0">Cargaste ${fmt(l, 1)} l y el tanque de tu auto es de ${fmt(tank)} l.</p>`,
-      [{ label: 'Está bien, seguir', primary: true, run: () => go('step3') }, { label: 'Corregir' }]);
+      [{ label: 'Está bien, guardar', primary: true, run: () => commit(n) }, { label: 'Corregir' }]);
     return;
   }
-  go('step3');
+  commit(n);
 };
 
-/* ---------------- PASO 3: kilometraje ---------------- */
+/* ---------------- PASO 2: kilometraje ---------------- */
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
 $('#keypad').innerHTML = KEYS.map((k) => `<button class="key" aria-label="${k === '⌫' ? 'Borrar' : k === 'C' ? 'Limpiar' : k}">${k}</button>`).join('');
 $$('#keypad .key').forEach((b, i) => b.onclick = () => {
@@ -915,10 +925,10 @@ $('#save').onclick = () => {
   if (bad) { $('.odo').classList.add('shake'); setTimeout(() => $('.odo').classList.remove('shake'), 400); toast(bad); return; }
   if (b.lo && n - b.lo > 1500) {
     sheet('¿Es correcto?', `<p class="muted small" style="margin:0">Serían ${fmt(n - b.lo)} km desde la carga anterior. ¿Lo guardamos igual?</p>`,
-      [{ label: 'Sí, guardar', primary: true, run: () => commit(n) }, { label: 'Corregir' }]);
+      [{ label: 'Sí, seguir', primary: true, run: () => go('step2') }, { label: 'Corregir' }]);
     return;
   }
-  commit(n);
+  go('step2');
 };
 let lastSaved = null;
 function commit(odo) {
@@ -929,6 +939,7 @@ function commit(odo) {
     lat: draft.pos ? draft.pos.lat : null, lon: draft.pos ? draft.pos.lon : null,
     fuel: draft.fuel, cur: COUNTRIES[COUNTRY].cur, country: COUNTRY, liters: parseNum(draft.liters), total: parseNum(draft.total), full: draft.full, odo
   };
+  if (typeof endTripForLoad === 'function') endTripForLoad(); // la carga corta el viaje en curso
   const newest = odo > lastOdo();
   db.loads.push(load);
   markDirty(load.id);
@@ -1190,7 +1201,7 @@ $('#file-import').onchange = async (e) => {
 };
 
 /* ---------------- Botón "atrás" de Android ---------------- */
-const BACK = { step1: 'home', step2: 'step1', step3: 'step2', done: 'home', history: 'home', car: 'home', trips: 'home', trip: 'trips' };
+const BACK = { step1: 'home', step3: 'step1', step2: 'step3', done: 'home', history: 'home', car: 'home', trips: 'home', trip: 'trips' };
 history.replaceState({ root: true }, '');
 history.pushState({ app: true }, '');
 window.addEventListener('popstate', () => {

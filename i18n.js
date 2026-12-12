@@ -553,7 +553,18 @@ const T = [
   ["pasajero","passenger","passageiro","passager","passeggero","Mitfahrer"],
   ["Todos","All","Todos","Tous","Tutti","Alle"],
   ["Todos los viajes","All trips","Todas as viagens","Tous les trajets","Tutti i viaggi","Alle Fahrten"],
-  ["# viajes","# trips","# viagens","# trajets","# viaggi","# Fahrten"]
+  ["# viajes","# trips","# viagens","# trajets","# viaggi","# Fahrten"],
+  ["Marcá los kilómetros que dice el tablero del auto. Es lo primero que ves al bajarte.","Enter the kilometers shown on the dashboard. It’s the first thing you see when you get out.","Marque os quilômetros do painel do carro. É a primeira coisa que você vê ao descer.","Indiquez les kilomètres affichés au tableau de bord. C’est la première chose que vous voyez en descendant.","Inserisci i chilometri del cruscotto. È la prima cosa che vedi quando scendi.","Gib die Kilometer vom Armaturenbrett ein. Das siehst du als Erstes beim Aussteigen."],
+  ["Escribí el precio por litro que muestra el surtidor. Es una práctica: no se guarda.","Type the price per liter shown on the pump. It’s practice: it won’t be saved.","Digite o preço por litro que aparece na bomba. É treino: não será salvo.","Saisissez le prix au litre affiché sur la pompe. C’est un exercice : rien n’est enregistré.","Scrivi il prezzo al litro indicato sulla pompa. È una prova: non viene salvato.","Gib den Literpreis an der Zapfsäule ein. Das ist eine Übung: Es wird nicht gespeichert."],
+  ["Y los litros que cargaste. El total lo calcula la app.","And the liters you filled. The app works out the total.","E os litros que você abasteceu. O total a app calcula.","Et les litres mis. L’app calcule le total.","E i litri che hai messo. Il totale lo calcola l’app.","Und die getankten Liter. Den Gesamtbetrag rechnet die App aus."],
+  ["Precio por litro ($)","Price per liter ($)","Preço por litro ($)","Prix au litre ($)","Prezzo al litro ($)","Preis pro Liter ($)"],
+  ["Precio por litro (€)","Price per liter (€)","Preço por litro (€)","Prix au litre (€)","Prezzo al litro (€)","Preis pro Liter (€)"],
+  ["Precio por litro (R$)","Price per liter (R$)","Preço por litro (R$)","Prix au litre (R$)","Prezzo al litro (R$)","Preis pro Liter (R$)"],
+  ["Total pagado","Total paid","Total pago","Total payé","Totale pagato","Bezahlt gesamt"],
+  ["Usar","Use","Usar","Utiliser","Usa","Übernehmen"],
+  ["Revisá el kilometraje: no coincide con la fecha elegida.","Check the odometer: it doesn’t match the chosen date.","Confira a quilometragem: não bate com a data escolhida.","Vérifiez le kilométrage : il ne correspond pas à la date choisie.","Controlla i chilometri: non corrispondono alla data scelta.","Prüfe den Kilometerstand: Er passt nicht zum gewählten Datum."],
+  ["Está bien, guardar","That’s right, save","Está certo, salvar","C’est bon, enregistrer","Va bene, salva","Stimmt, speichern"],
+  ["Sí, seguir","Yes, continue","Sim, continuar","Oui, continuer","Sì, continua","Ja, weiter"]
 ];
 
 /* ---------- Motor ---------- */
