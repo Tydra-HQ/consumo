@@ -996,7 +996,30 @@ function renderDone() {
     <div class="check-wrap"><span class="check-ring"></span><span class="check-dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></div>
     <h1 class="h1 rise d1" style="font-size:30px;margin-top:6px">¡Carga guardada!</h1>
     <span class="lite small rise d1">${esc(l.stationName)} · ${dayOf(l.date) === todayStr() ? 'hoy' : shortDate(l.date)}</span>
-    ${main}`;
+    ${main}
+    ${otherCars().length ? `<p class="lite xs center-text rise d3" style="margin:0">Guardada en ${esc(carName(db.car))}. <button class="link" id="done-move" style="color:inherit;text-decoration:underline">¿Era otro auto?</button></p>` : ''}`;
+  const mv = $('#done-move'); if (mv) mv.onclick = () => askLoadCar(l);
+}
+// Pasar una carga a otro auto (por si se guardó con el auto equivocado)
+function askLoadCar(l) {
+  const others = otherCars();
+  sheet('¿En qué auto fue esta carga?', `<p class="muted small" style="margin:0">${esc(l.stationName)} · ${shortDate(l.date)} · ${fmt(l.odo)} km · ${fmt(l.liters, 1)} l.</p>`,
+    others.map((g) => ({ label: carName(g.car), primary: others.length === 1, run: () => moveLoad(l, g) })).concat([{ label: 'Cancelar' }]));
+}
+function moveLoad(l, to) {
+  const i = db.loads.findIndex((x) => x.id === l.id); if (i < 0) return;
+  const was = db.loads[i];
+  db.loads.splice(i, 1);
+  db.dirty = db.dirty.filter((x) => x !== l.id);
+  to.loads = (to.loads || []).concat([was]);
+  const direct = typeof user !== 'undefined' && user && typeof sb !== 'undefined' && sb && db.carId && to.carId;
+  const later = () => { db.tombstones.push(l.id); to.dirty = (to.dirty || []).concat([l.id]); save(); };
+  if (direct) sb.from('loads').update({ car_id: to.carId }).eq('id', l.id).then(({ error }) => { if (error) later(); });
+  else later(); // se sube con el otro auto cuando lo elijas; acá queda marcada como borrada
+  if (lastSaved && lastSaved.id === l.id) lastSaved = null;
+  save(); renderTabbars();
+  toast(`Carga pasada a ${carName(to.car)}.`);
+  if (current === 'done') go('home'); else if (current === 'history') renderHistory();
 }
 
 /* ---------------- HISTORIAL ---------------- */
@@ -1034,8 +1057,10 @@ function renderHistory() {
   $('#all-loads').innerHTML = all.length ? all.map((l) => `<div class="trow">
       <span class="g col gap2"><span class="b6 ellipsis">${esc(l.stationName)}</span><span class="muted xs">${shortDate(l.date)} · ${fmt(l.odo)} km · ${fmt(l.liters, 1)} l · ${money(l.total)}${l.full ? '' : ' · parcial'}</span></span>
       <span class="b6" style="text-align:right">${segBy[l.id] ? fmt(segBy[l.id].kml, 1) + '<br><span class="muted xs">km/l</span>' : l.id === inUse ? '<span class="muted xs">en uso</span>' : ''}</span>
+      ${otherCars().length ? `<button class="del" data-mv="${esc(l.id)}" aria-label="Pasar a otro auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>` : ''}
       <button class="del" data-del="${esc(l.id)}" aria-label="Borrar carga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
     </div>`).join('') : '<div class="empty">Todavía no hay cargas.</div>';
+  $$('#all-loads [data-mv]').forEach((b) => b.onclick = () => askLoadCar(db.loads.find((x) => x.id === b.dataset.mv)));
   $$('#all-loads [data-del]').forEach((b) => b.onclick = () => {
     const l = db.loads.find((x) => x.id === b.dataset.del);
     sheet('¿Borrar esta carga?', `<p class="muted small" style="margin:0">${esc(l.stationName)} · ${shortDate(l.date)} · ${fmt(l.odo)} km. No se puede deshacer.</p>`,

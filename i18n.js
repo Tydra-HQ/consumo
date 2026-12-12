@@ -564,7 +564,12 @@ const T = [
   ["Usar","Use","Usar","Utiliser","Usa","Übernehmen"],
   ["Revisá el kilometraje: no coincide con la fecha elegida.","Check the odometer: it doesn’t match the chosen date.","Confira a quilometragem: não bate com a data escolhida.","Vérifiez le kilométrage : il ne correspond pas à la date choisie.","Controlla i chilometri: non corrispondono alla data scelta.","Prüfe den Kilometerstand: Er passt nicht zum gewählten Datum."],
   ["Está bien, guardar","That’s right, save","Está certo, salvar","C’est bon, enregistrer","Va bene, salva","Stimmt, speichern"],
-  ["Sí, seguir","Yes, continue","Sim, continuar","Oui, continuer","Sì, continua","Ja, weiter"]
+  ["Sí, seguir","Yes, continue","Sim, continuar","Oui, continuer","Sì, continua","Ja, weiter"],
+  ["Guardada en {}.","Saved to {}.","Salvo em {}.","Enregistré pour {}.","Salvato su {}.","Gespeichert bei {}."],
+  ["¿Era otro auto?","Was it another car?","Era outro carro?","C’était une autre voiture ?","Era un’altra auto?","War es ein anderes Auto?"],
+  ["¿En qué auto fue esta carga?","Which car was this refuel for?","Em qual carro foi este abastecimento?","Pour quelle voiture était ce plein ?","Per quale auto era questo rifornimento?","Für welches Auto war diese Tankung?"],
+  ["Carga pasada a {}.","Refuel moved to {}.","Abastecimento passado para {}.","Plein déplacé vers {}.","Rifornimento spostato su {}.","Tankung verschoben zu {}."],
+  ["Pasar a otro auto","Move to another car","Passar para outro carro","Déplacer vers une autre voiture","Sposta su un’altra auto","Zu anderem Auto verschieben"]
 ];
 
 /* ---------- Motor ---------- */
