@@ -13,7 +13,6 @@ import android.os.Build;
 import android.os.SystemClock;
 import androidx.core.content.ContextCompat;
 import com.google.android.gms.location.ActivityRecognition;
-import com.google.android.gms.location.ActivityRecognitionResult;
 import com.google.android.gms.location.ActivityTransition;
 import com.google.android.gms.location.ActivityTransitionEvent;
 import com.google.android.gms.location.ActivityTransitionRequest;
@@ -34,15 +33,6 @@ public class ActivityWatch extends BroadcastReceiver {
         return PendingIntent.getBroadcast(c, 7, i, fl);
     }
 
-    // Segunda vía, más rápida: lecturas de actividad cada ~15 s (las "transiciones" de Android tardan 2-5 min en confirmar que vas en auto)
-    static final long FAST_MS = 15_000L;
-    static final int FAST_CONF = 70;
-    static PendingIntent pendingFast(Context c) {
-        Intent i = new Intent(c, ActivityWatch.class).setAction("ar.com.tydra.consumo.ACTIVITY_FAST");
-        int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-        return PendingIntent.getBroadcast(c, 8, i, fl);
-    }
-
     static boolean allowed(Context c) {
         return Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(c, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED;
     }
@@ -55,9 +45,13 @@ public class ActivityWatch extends BroadcastReceiver {
             t.add(new ActivityTransition.Builder().setActivityType(type).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build());
             t.add(new ActivityTransition.Builder().setActivityType(type).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_EXIT).build());
         }
+        // la 1.0.5 pedía lecturas cada 15 s y arrancaba viajes desde ahí: se dan de baja (no andaba bien en segundo plano)
+        try {
+            Intent fi = new Intent(c, ActivityWatch.class).setAction("ar.com.tydra.consumo.ACTIVITY_FAST");
+            PendingIntent fp = PendingIntent.getBroadcast(c, 8, fi, PendingIntent.FLAG_NO_CREATE | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
+            if (fp != null) { ActivityRecognition.getClient(c).removeActivityUpdates(fp); fp.cancel(); }
+        } catch (Exception ignored) {}
         try { ActivityRecognition.getClient(c).requestActivityTransitionUpdates(new ActivityTransitionRequest(t), pending(c)); }
-        catch (SecurityException ignored) {}
-        try { ActivityRecognition.getClient(c).requestActivityUpdates(FAST_MS, pendingFast(c)); }
         catch (SecurityException ignored) {}
     }
 
@@ -65,7 +59,6 @@ public class ActivityWatch extends BroadcastReceiver {
     static void unregister(Context c) {
         if (!allowed(c)) return;
         try { ActivityRecognition.getClient(c).removeActivityTransitionUpdates(pending(c)); } catch (SecurityException ignored) {}
-        try { ActivityRecognition.getClient(c).removeActivityUpdates(pendingFast(c)); } catch (SecurityException ignored) {}
     }
 
     static boolean charging(Context c) {
@@ -76,21 +69,6 @@ public class ActivityWatch extends BroadcastReceiver {
 
     @SuppressWarnings("MissingPermission")
     @Override public void onReceive(Context c, Intent intent) {
-        if (ActivityRecognitionResult.hasResult(intent)) { // lectura rápida
-            ActivityRecognitionResult r = ActivityRecognitionResult.extractResult(intent);
-            if (r == null) return;
-            DetectedActivity a = r.getMostProbableActivity();
-            SharedPreferences p = TripStore.prefs(c);
-            if (a.getType() == DetectedActivity.STILL && a.getConfidence() >= FAST_CONF) {
-                p.edit().putLong("lastStillT", r.getTime()).apply();
-            } else if (a.getType() != DetectedActivity.STILL && p.getLong("lastStillT", 0) > p.getLong("stillExitT", 0)) {
-                p.edit().putLong("stillExitT", p.getLong("lastStillT", 0)).apply(); // último momento visto quieto
-            }
-            // recién terminado un viaje (p. ej. parado en la estación con el teléfono todavía "en auto"): esperar 3 min
-            boolean cooling = System.currentTimeMillis() - p.getLong("endT", 0) < 3 * 60_000L;
-            if (a.getType() == DetectedActivity.IN_VEHICLE && a.getConfidence() >= FAST_CONF && !cooling) startFrom(c, r.getTime());
-            return;
-        }
         if (!ActivityTransitionResult.hasResult(intent)) return;
         ActivityTransitionResult res = ActivityTransitionResult.extractResult(intent);
         if (res == null) return;
@@ -116,22 +94,16 @@ public class ActivityWatch extends BroadcastReceiver {
             } else if (type == DetectedActivity.STILL && tr == ActivityTransition.ACTIVITY_TRANSITION_EXIT) {
                 p.edit().putLong("stillExitT", t).apply();
             } else if (type == DetectedActivity.IN_VEHICLE && tr == ActivityTransition.ACTIVITY_TRANSITION_ENTER) {
-                startFrom(c, t);
+                if (!p.getBoolean("auto", false) || TripStore.isRecording(c)) continue;
+                if (p.getBoolean("chargingOnly", false) && !charging(c)) continue;
+                long exitT = p.getLong("stillExitT", 0);
+                long depT = (exitT > 0 && t - exitT >= 0 && t - exitT < DEP_MAX_GAP) ? exitT : t - 60_000L;
+                double lat = Double.NaN, lon = Double.NaN;
+                if (System.currentTimeMillis() - p.getLong("stillLocT", 0) < LOC_MAX_AGE && !p.getString("stillLat", "").isEmpty()) {
+                    lat = Double.parseDouble(p.getString("stillLat", "")); lon = Double.parseDouble(p.getString("stillLon", ""));
+                }
+                try { TripService.start(c, false, depT, lat, lon); } catch (Exception ignored) {}
             }
         }
-    }
-
-    // Arranca la grabación de un viaje detectado (por cualquiera de las dos vías)
-    static void startFrom(Context c, long t) {
-        SharedPreferences p = TripStore.prefs(c);
-        if (!p.getBoolean("auto", false) || TripStore.isRecording(c)) return;
-        if (p.getBoolean("chargingOnly", false) && !charging(c)) return;
-        long exitT = p.getLong("stillExitT", 0);
-        long depT = (exitT > 0 && t - exitT >= 0 && t - exitT < DEP_MAX_GAP) ? exitT : t - 60_000L;
-        double lat = Double.NaN, lon = Double.NaN;
-        if (System.currentTimeMillis() - p.getLong("stillLocT", 0) < LOC_MAX_AGE && !p.getString("stillLat", "").isEmpty()) {
-            lat = Double.parseDouble(p.getString("stillLat", "")); lon = Double.parseDouble(p.getString("stillLon", ""));
-        }
-        try { TripService.start(c, false, depT, lat, lon); } catch (Exception ignored) {}
     }
 }
