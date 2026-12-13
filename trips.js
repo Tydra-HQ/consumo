@@ -834,7 +834,7 @@ function renderTripDetail() {
         [{ label: 'Borrar', primary: true, run: () => { db.passTrips = passTrips().filter((x) => x !== t); save(); go('trips'); } }, { label: 'Cancelar' }]);
       return;
     }
-    $('#t-inc').onchange = (ev) => { t.include = ev.target.checked; t.up = false; save(); cloudSoon(); };
+    $('#t-inc').onchange = (ev) => { t.include = ev.target.checked; if (t.include && t.kind !== 'auto') { t.kind = 'auto'; t.vsp = null; tripVsp(t); } t.up = false; save(); cloudSoon(); if (t.include) renderTripDetail(); };
     $('#t-move').onclick = () => askTripCar(t, false);
     $('#t-pass').onclick = () => toPassenger(t);
     $('#t-del').onclick = () => sheet('¿Borrar este viaje?', '<p class="muted small" style="margin:0">No se puede deshacer.</p>',
