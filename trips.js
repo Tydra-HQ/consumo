@@ -865,7 +865,9 @@ function renderTripDetail() {
     </div>
     ${t.estStart ? `<div class="card col gap4"><span class="b6">Inicio estimado: ${fmt(t.estStart.km, 1)} km · ${Math.max(1, Math.round(t.estStart.sec / 60))} min</span>
       <span class="small muted">El teléfono tardó un poco en darse cuenta de que ibas en auto. Ese primer tramo se calculó por el camino más probable y está sumado a los km y al consumo (línea punteada en el mapa).</span></div>` : ''}
-    ${gaps.length ? `<div class="card warn col gap4"><span class="b6">⚠ ${gaps.length === 1 ? 'Hubo 1 pausa' : 'Hubo ' + gaps.length + ' pausas'} sin registrar (${gapMin} min en total)</span>
+    ${gaps.length && t.src === 'android' ? `<div class="card col gap4"><span class="b6">Señal de GPS perdida: ${gaps.length === 1 ? '1 vez' : gaps.length + ' veces'} (${gapSec(gaps)})</span>
+      <span class="small muted">Pasa bajo puentes, túneles o entre edificios altos. Esos ${fmt(gapKm, 1)} km se unieron en línea recta (gris punteado en el mapa).</span></div>`
+    : gaps.length ? `<div class="card warn col gap4"><span class="b6">⚠ ${gaps.length === 1 ? 'Hubo 1 pausa' : 'Hubo ' + gaps.length + ' pausas'} sin registrar (${gapMin} min en total)</span>
       <span class="small">La app no estuvo en pantalla (otra app abierta o pantalla apagada). Faltan unos ${fmt(gapKm, 1)} km en línea recta, marcados con línea gris punteada en el mapa y en gris en los gráficos. El consumo y el puntaje se calculan solo con lo registrado.</span></div>` : ''}
     <div class="trip-map-wrap"><div id="trip-map"></div></div>
     <div class="row gap10 xs muted" style="flex-wrap:wrap"><span><b style="color:#0B6E5A">━</b> rinde más que tu promedio</span><span><b style="color:#5BA48F">━</b> normal</span><span><b style="color:#E8A33D">━</b> gasta más</span><span><b style="color:#D6001C">━</b> gasta mucho (aceleración)</span><span><b style="color:#9AA6AE">━</b> detenido</span></div>
@@ -890,6 +892,7 @@ function renderTripDetail() {
   }, 450);
 }
 // Gráfico de línea a lo largo del tiempo (minutos). colorBy: si se da K, colorea cada tramo como el mapa
+function gapSec(gaps) { const sec = Math.round(gaps.reduce((a, g) => a + g.t1 - g.t0, 0)); return sec < 90 ? sec + ' s en total' : Math.round(sec / 60) + ' min en total'; }
 function seriesChart(pts, val, avg, color, K, gaps, track) {
   const W = 326, H = 120, L0 = 26, B = 18, T = 8;
   const step = Math.max(1, Math.ceil(pts.length / 300)), sp = pts.filter((_, i) => i % step === 0);

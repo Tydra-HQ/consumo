@@ -571,7 +571,13 @@ const T = [
   ["Carga pasada a {}.","Refuel moved to {}.","Abastecimento passado para {}.","Plein déplacé vers {}.","Rifornimento spostato su {}.","Tankung verschoben zu {}."],
   ["Pasar a otro auto","Move to another car","Passar para outro carro","Déplacer vers une autre voiture","Sposta su un’altra auto","Zu anderem Auto verschieben"],
   ["Los precios de España no se pudieron actualizar: el servicio del Ministerio está caído. Mostramos los últimos disponibles, del {}.","Spain’s prices couldn’t be updated: the Ministry’s service is down. Showing the latest available, from {}.","Os preços da Espanha não puderam ser atualizados: o serviço do Ministério está fora do ar. Mostramos os últimos disponíveis, de {}.","Les prix d’Espagne n’ont pas pu être mis à jour : le service du Ministère est en panne. Derniers prix disponibles, du {}.","I prezzi della Spagna non sono stati aggiornati: il servizio del Ministero non funziona. Mostriamo gli ultimi disponibili, del {}.","Die Preise für Spanien konnten nicht aktualisiert werden: Der Dienst des Ministeriums ist ausgefallen. Wir zeigen die letzten verfügbaren vom {}."],
-  ["Precio oficial del {}:","Official price on {}:","Preço oficial de {}:","Prix officiel du {} :","Prezzo ufficiale del {}:","Offizieller Preis vom {}:"]
+  ["Precio oficial del {}:","Official price on {}:","Preço oficial de {}:","Prix officiel du {} :","Prezzo ufficiale del {}:","Offizieller Preis vom {}:"],
+  ["Señal de GPS perdida: {} ({})","GPS signal lost: {} ({})","Sinal de GPS perdido: {} ({})","Signal GPS perdu : {} ({})","Segnale GPS perso: {} ({})","GPS-Signal verloren: {} ({})"],
+  ["1 vez","once","1 vez","1 fois","1 volta","1-mal"],
+  ["# veces","# times","# vezes","# fois","# volte","#-mal"],
+  ["# s en total","# s in total","# s no total","# s au total","# s in totale","# s insgesamt"],
+  ["# min en total","# min in total","# min no total","# min au total","# min in totale","# Min. insgesamt"],
+  ["Pasa bajo puentes, túneles o entre edificios altos. Esos # km se unieron en línea recta (gris punteado en el mapa).","It happens under bridges, in tunnels or between tall buildings. Those # km were joined in a straight line (dotted grey on the map).","Acontece sob pontes, em túneis ou entre prédios altos. Esses # km foram unidos em linha reta (cinza pontilhado no mapa).","Cela arrive sous les ponts, dans les tunnels ou entre de hauts immeubles. Ces # km ont été reliés en ligne droite (gris pointillé sur la carte).","Succede sotto i ponti, nelle gallerie o tra palazzi alti. Quei # km sono stati uniti in linea retta (grigio tratteggiato sulla mappa).","Das passiert unter Brücken, in Tunneln oder zwischen hohen Gebäuden. Diese # km wurden geradlinig verbunden (grau gestrichelt auf der Karte)."]
 ];
 
 /* ---------- Motor ---------- */
