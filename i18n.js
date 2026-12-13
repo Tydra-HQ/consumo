@@ -569,7 +569,9 @@ const T = [
   ["¿Era otro auto?","Was it another car?","Era outro carro?","C’était une autre voiture ?","Era un’altra auto?","War es ein anderes Auto?"],
   ["¿En qué auto fue esta carga?","Which car was this refuel for?","Em qual carro foi este abastecimento?","Pour quelle voiture était ce plein ?","Per quale auto era questo rifornimento?","Für welches Auto war diese Tankung?"],
   ["Carga pasada a {}.","Refuel moved to {}.","Abastecimento passado para {}.","Plein déplacé vers {}.","Rifornimento spostato su {}.","Tankung verschoben zu {}."],
-  ["Pasar a otro auto","Move to another car","Passar para outro carro","Déplacer vers une autre voiture","Sposta su un’altra auto","Zu anderem Auto verschieben"]
+  ["Pasar a otro auto","Move to another car","Passar para outro carro","Déplacer vers une autre voiture","Sposta su un’altra auto","Zu anderem Auto verschieben"],
+  ["Los precios de España no se pudieron actualizar: el servicio del Ministerio está caído. Mostramos los últimos disponibles, del {}.","Spain’s prices couldn’t be updated: the Ministry’s service is down. Showing the latest available, from {}.","Os preços da Espanha não puderam ser atualizados: o serviço do Ministério está fora do ar. Mostramos os últimos disponíveis, de {}.","Les prix d’Espagne n’ont pas pu être mis à jour : le service du Ministère est en panne. Derniers prix disponibles, du {}.","I prezzi della Spagna non sono stati aggiornati: il servizio del Ministero non funziona. Mostriamo gli ultimi disponibili, del {}.","Die Preise für Spanien konnten nicht aktualisiert werden: Der Dienst des Ministeriums ist ausgefallen. Wir zeigen die letzten verfügbaren vom {}."],
+  ["Precio oficial del {}:","Official price on {}:","Preço oficial de {}:","Prix officiel du {} :","Prezzo ufficiale del {}:","Offizieller Preis vom {}:"]
 ];
 
 /* ---------- Motor ---------- */

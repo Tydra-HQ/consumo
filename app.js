@@ -121,6 +121,20 @@ async function loadStations(code, pos) {
   }
   mergeUserLayer();
   if (typeof draft !== 'undefined' && !FUELS.includes(draft.fuel)) draft.fuel = prefFuel();
+  renderStaleNotice();
+}
+// Fecha de los precios oficiales (viene como "dd/mm/aaaa hh:mm:ss") y aviso si están viejos
+function pricesDay() {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(pricesDate || ''); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null;
+}
+function pricesStale() {
+  const d = pricesDay(); return COUNTRY === 'ES' && d && (Date.now() - d) / 864e5 >= 2;
+}
+function renderStaleNotice() {
+  const html = pricesStale()
+    ? `<div class="card warn row gap10" style="padding:10px 14px;align-items:flex-start"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;flex:none;stroke:#8A5A00"><path d="M12 3l10 18H2zM12 10v5M12 18v.5"/></svg><span class="small warn-txt">Los precios de España no se pudieron actualizar: el servicio del Ministerio está caído. Mostramos los últimos disponibles, del ${esc(pricesDate.split(' ')[0])}.</span></div>`
+    : '';
+  $$('.stale-notice').forEach((b) => { b.innerHTML = html; });
 }
 // Si el país está en "automático" y el GPS dice que estás en otro, cambia de base
 async function ensureCountryFor(pos) {
@@ -337,6 +351,7 @@ let draft = newDraft();
 
 /* ---------------- INICIO ---------------- */
 function renderHome() {
+  renderStaleNotice();
   const car = db.car;
   $('#hello').textContent = typeof cloudUserName === 'function' && cloudUserName() ? '¡Hola, ' + cloudUserName() + '!' : '¡Hola!';
   $('#car-chip-name').textContent = car.model ? [car.model, car.year].filter(Boolean).join(' ') : 'Mi auto';
@@ -856,7 +871,7 @@ function renderPriceHint() {
   const box = $('#price-hint'), p = stationPrice();
   if (!p || parseNum(draft.ppl) === p) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
-  box.innerHTML = `<span class="grow">Precio oficial hoy: <b>${money(p)}/l</b>${pricesDate ? '<br><span class="xs muted">Ministerio, ' + esc(pricesDate.split(' ')[0]) + '</span>' : ''}</span>` +
+  box.innerHTML = `<span class="grow">${pricesStale() ? 'Precio oficial del ' + esc(pricesDate.split(' ')[0]) : 'Precio oficial hoy'}: <b>${money(p)}/l</b>${pricesDate ? '<br><span class="xs muted">Ministerio, ' + esc(pricesDate.split(' ')[0]) + '</span>' : ''}</span>` +
     `<button class="btn2" id="use-price" style="padding:0 12px;height:40px">Usar</button>`;
   $('#use-price').onclick = () => { $('#in-ppl').value = fmtIn(p); calcPpl(); };
 }
