@@ -367,7 +367,11 @@ async function replayNative(n) {
     replayMode = null;
     ({ trip, lastPt, stoppedSince, vBuf, lastTrackT } = keep);
   }
-  if (out && !n.manual) await addStartEstimate(out, n.departure, pts[0]);
+  if (out && !n.manual) {
+    await addStartEstimate(out, n.departure, pts[0]);
+    // lo arrancó la detección "en vehículo" de Android: si se movió a velocidad de vehículo, es un viaje en auto (aunque se haya grabado solo un tramo lento)
+    if (out.kind !== 'auto' && (out.maxKmh >= 14 || out.estStart)) { out.kind = 'auto'; out.include = true; }
+  }
   return out;
 }
 // Tramo inicial: desde donde estabas quieto hasta que el teléfono detectó el auto (camino más probable por calles)

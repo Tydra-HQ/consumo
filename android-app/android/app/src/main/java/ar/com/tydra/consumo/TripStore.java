@@ -79,7 +79,7 @@ final class TripStore {
         } catch (Exception ignored) {}
         // Donde terminó el viaje es el punto de partida del próximo (se descarta la ubicación vieja de "quieto")
         String la = p.getString("lastLat", ""), lo = p.getString("lastLon", "");
-        SharedPreferences.Editor e = p.edit().putBoolean("rec", false);
+        SharedPreferences.Editor e = p.edit().putBoolean("rec", false).putLong("endT", System.currentTimeMillis());
         if (!la.isEmpty()) e.putString("stillLat", la).putString("stillLon", lo).putLong("stillLocT", System.currentTimeMillis());
         else e.remove("stillLat").remove("stillLon").remove("stillLocT");
         e.apply();
