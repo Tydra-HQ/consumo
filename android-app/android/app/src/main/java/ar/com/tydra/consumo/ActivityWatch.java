@@ -94,6 +94,7 @@ public class ActivityWatch extends BroadcastReceiver {
             } else if (type == DetectedActivity.STILL && tr == ActivityTransition.ACTIVITY_TRANSITION_EXIT) {
                 p.edit().putLong("stillExitT", t).apply();
             } else if (type == DetectedActivity.IN_VEHICLE && tr == ActivityTransition.ACTIVITY_TRANSITION_ENTER) {
+                TripStore.clearStale(c);
                 if (!p.getBoolean("auto", false) || TripStore.isRecording(c)) continue;
                 if (p.getBoolean("chargingOnly", false) && !charging(c)) continue;
                 long exitT = p.getLong("stillExitT", 0);

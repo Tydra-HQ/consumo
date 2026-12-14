@@ -52,6 +52,7 @@ public class TripRecorderPlugin extends Plugin {
     }
 
     @PluginMethod public void status(PluginCall call) {
+        TripStore.clearStale(ctx());
         SharedPreferences p = TripStore.prefs(ctx());
         JSObject r = new JSObject();
         r.put("recording", p.getBoolean("rec", false));

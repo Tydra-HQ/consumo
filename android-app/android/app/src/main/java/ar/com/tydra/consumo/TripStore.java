@@ -48,6 +48,14 @@ final class TripStore {
         e.apply();
     }
 
+    /** Si quedó marcado "grabando" pero hace más de 20 min que no llegan lecturas (el sistema cerró el servicio), se cierra. */
+    static synchronized void clearStale(Context c) {
+        SharedPreferences p = prefs(c);
+        if (!p.getBoolean("rec", false)) return;
+        long last = Math.max(p.getLong("lastT", 0), p.getLong("startT", 0));
+        if (System.currentTimeMillis() - last > 20 * 60_000L) finish(c);
+    }
+
     /** Cierra el viaje en curso y lo deja en la lista de terminados. */
     static synchronized void finish(Context c) {
         SharedPreferences p = prefs(c);
