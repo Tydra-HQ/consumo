@@ -27,7 +27,8 @@ import org.json.JSONArray;
 @CapacitorPlugin(name = "TripRecorder", permissions = {
     @Permission(alias = "location", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }),
     @Permission(alias = "activity", strings = { "android.permission.ACTIVITY_RECOGNITION" }),
-    @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" })
+    @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }),
+    @Permission(alias = "bt", strings = { "android.permission.BLUETOOTH_CONNECT" })
 })
 public class TripRecorderPlugin extends Plugin {
 
@@ -35,6 +36,8 @@ public class TripRecorderPlugin extends Plugin {
 
     @PluginMethod public void configure(PluginCall call) {
         boolean auto = Boolean.TRUE.equals(call.getBoolean("auto", false));
+        com.getcapacitor.JSObject bt = call.getObject("btCars", null);
+        if (bt != null) TripStore.prefs(ctx()).edit().putString("btCars", bt.toString()).apply();
         TripStore.prefs(ctx()).edit().putBoolean("auto", auto)
             .putBoolean("chargingOnly", Boolean.TRUE.equals(call.getBoolean("chargingOnly", false))).apply();
         if (auto) ActivityWatch.register(ctx()); else ActivityWatch.unregister(ctx());
@@ -113,6 +116,33 @@ public class TripRecorderPlugin extends Plugin {
         }
         call.resolve();
     }
+
+    // Dispositivos Bluetooth vinculados al teléfono (para elegir el del auto)
+    private boolean btAllowed() { return Build.VERSION.SDK_INT < 31 || granted("android.permission.BLUETOOTH_CONNECT"); }
+    @PluginMethod public void btDevices(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("perm", btAllowed());
+        com.getcapacitor.JSArray list = new com.getcapacitor.JSArray();
+        if (btAllowed()) {
+            try {
+                android.bluetooth.BluetoothManager bm = (android.bluetooth.BluetoothManager) ctx().getSystemService(Context.BLUETOOTH_SERVICE);
+                android.bluetooth.BluetoothAdapter ad = bm != null ? bm.getAdapter() : null;
+                r.put("enabled", ad != null && ad.isEnabled());
+                if (ad != null) for (android.bluetooth.BluetoothDevice d : ad.getBondedDevices()) {
+                    JSObject o = new JSObject(); o.put("mac", d.getAddress()); o.put("name", d.getName() == null ? d.getAddress() : d.getName()); list.put(o);
+                }
+            } catch (SecurityException ignored) {}
+        }
+        r.put("devices", list);
+        SharedPreferences p = TripStore.prefs(ctx());
+        r.put("btOn", p.getBoolean("btOn", false)); r.put("btCar", p.getString("btCar", ""));
+        call.resolve(r);
+    }
+    @PluginMethod public void askBt(PluginCall call) {
+        if (btAllowed()) { btDevices(call); return; }
+        requestPermissionForAlias("bt", call, "btDone");
+    }
+    @PermissionCallback private void btDone(PluginCall call) { btDevices(call); }
 
     @PluginMethod public void openSettings(PluginCall call) {
         getActivity().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx().getPackageName())));

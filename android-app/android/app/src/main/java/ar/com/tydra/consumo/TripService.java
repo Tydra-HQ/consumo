@@ -25,6 +25,8 @@ import com.google.android.gms.location.Priority;
 public class TripService extends Service {
     static final String ACTION_START = "ar.com.tydra.consumo.START";
     static final String ACTION_STOP = "ar.com.tydra.consumo.STOP";
+    static final String ACTION_BT_OFF = "ar.com.tydra.consumo.BT_OFF";
+    static final long END_BT_OFF = 60_000L;              // se desconectó el Bluetooth del auto: termina tras 1 min detenido
     static final String CHANNEL = "viajes";
     static final int NOTIF_ID = 41;
     static final float STOP_SPEED = 2f;                 // m/s
@@ -36,7 +38,7 @@ public class TripService extends Service {
     private FusedLocationProviderClient fused;
     private LocationCallback cb;
     private long stoppedSince = 0, startedAt = 0, lastNotif = 0;
-    private boolean moved = false;
+    private boolean moved = false, btOff = false;
     private Location prev;
     private final java.util.ArrayDeque<float[]> recent = new java.util.ArrayDeque<>(); // [t (s), v] de los últimos 45 s
     private final android.os.Handler watchdog = new android.os.Handler(Looper.getMainLooper());
@@ -54,6 +56,10 @@ public class TripService extends Service {
             .putExtra("manual", manual).putExtra("depT", depT).putExtra("depLat", depLat).putExtra("depLon", depLon);
         androidx.core.content.ContextCompat.startForegroundService(c, i);
     }
+    static void btOff(Context c) {
+        Intent i = new Intent(c, TripService.class).setAction(ACTION_BT_OFF);
+        androidx.core.content.ContextCompat.startForegroundService(c, i);
+    }
     static void stop(Context c) {
         Intent i = new Intent(c, TripService.class).setAction(ACTION_STOP);
         androidx.core.content.ContextCompat.startForegroundService(c, i);
@@ -65,6 +71,13 @@ public class TripService extends Service {
         String action = intent != null ? intent.getAction() : null;
         goForeground();
         if (ACTION_STOP.equals(action)) { finishAndStop(); return START_NOT_STICKY; }
+        if (ACTION_BT_OFF.equals(action)) {
+            if (!TripStore.isRecording(this)) { stopSelfNow(); return START_NOT_STICKY; }
+            btOff = true;
+            if (stoppedSince > 0) { finishAndStop(); return START_NOT_STICKY; } // ya estaba parado: se bajó del auto
+            return START_STICKY;
+        }
+        if (ACTION_START.equals(action)) btOff = false;
         if (ACTION_START.equals(action) && !TripStore.isRecording(this)) {
             TripStore.begin(this, intent.getBooleanExtra("manual", true), intent.getLongExtra("depT", System.currentTimeMillis()),
                 intent.getDoubleExtra("depLat", Double.NaN), intent.getDoubleExtra("depLon", Double.NaN));
@@ -131,7 +144,7 @@ public class TripService extends Service {
         float avg = recent.isEmpty() ? -1 : sum / recent.size();
         if (avg >= 0 && avg < SLOW_AVG) { if (stoppedSince == 0) stoppedSince = now; }
         else if (avg >= SLOW_AVG) { stoppedSince = 0; moved = true; }
-        if (stoppedSince > 0 && now - stoppedSince > (manual ? END_MANUAL : END_AFTER_STOP)) { finishAndStop(); return; }
+        if (stoppedSince > 0 && now - stoppedSince > (btOff ? END_BT_OFF : manual ? END_MANUAL : END_AFTER_STOP)) { finishAndStop(); return; }
         if (!manual && !moved && System.currentTimeMillis() - startedAt > NO_MOVE_START) { finishAndStop(); return; }
         if (now - lastNotif > 15_000) {
             lastNotif = now;

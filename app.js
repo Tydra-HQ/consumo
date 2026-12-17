@@ -1138,6 +1138,36 @@ function renderCar() {
     (mine ? ` · ${mine} agregada${mine > 1 ? 's' : ''} por vos` : '') + (fixed ? ` · ${fixed} corregida${fixed > 1 ? 's' : ''}` : '');
   if (typeof renderGarage === 'function') renderGarage();
   if (typeof renderCloud === 'function') renderCloud();
+  renderCarBt();
+}
+// Bluetooth del auto (solo en la app Android): al conectarse el teléfono, empieza el viaje en este auto
+function renderCarBt() {
+  const box = $('#car-bt');
+  if (typeof NATIVE === 'undefined' || !NATIVE) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const bt = db.carMeta.bt;
+  box.innerHTML = `<span class="b6">Bluetooth del auto</span>
+    <span class="muted small">${bt ? 'Vinculado con ' + esc(bt.name) + '. Cuando el teléfono se conecta, el viaje empieza solo y queda en este auto.'
+      : 'Si tu teléfono se conecta a este auto por Bluetooth, elegilo acá: el viaje empieza apenas se conecta y queda guardado en este auto.'}</span>
+    <div class="row gap8"><button class="btn2" id="bt-pick" style="height:40px;padding:0 14px">${bt ? 'Cambiar' : 'Elegir Bluetooth'}</button>
+    ${bt ? '<button class="link xs" id="bt-off">Quitar</button>' : ''}</div>`;
+  $('#bt-pick').onclick = pickCarBt;
+  if ($('#bt-off')) $('#bt-off').onclick = () => { delete db.carMeta.bt; save(); natConfigure(); renderCarBt(); };
+}
+async function pickCarBt() {
+  let r = await nat('btDevices').catch(() => null);
+  if (r && !r.perm) r = await nat('askBt').catch(() => null);
+  if (!r || !r.perm) { toast('Sin el permiso de dispositivos cercanos no se puede usar el Bluetooth del auto.'); return; }
+  if (!r.devices || !r.devices.length) {
+    sheet('No hay dispositivos vinculados', `<p class="muted small" style="margin:0">${r.enabled === false ? 'Prendé el Bluetooth del teléfono y volvé a intentar.' : 'Primero conectá el teléfono al auto desde los ajustes de Bluetooth del teléfono.'}</p>`, [{ label: 'Entendido', primary: true }]);
+    return;
+  }
+  const taken = {}; (typeof allCars === 'function' ? allCars() : []).forEach((e) => { if (e.carMeta.bt && e.carMeta !== db.carMeta) taken[e.carMeta.bt.mac] = carName(e.car); });
+  sheet('¿Cuál es el Bluetooth de ' + carName(db.car) + '?', '<p class="muted small" style="margin:0">Son los dispositivos vinculados a este teléfono.</p>',
+    r.devices.map((d) => ({ label: d.name + (taken[d.mac] ? ' · ya es de ' + taken[d.mac] : ''), run: () => {
+      (typeof allCars === 'function' ? allCars() : []).forEach((e) => { if (e.carMeta.bt && e.carMeta.bt.mac === d.mac) delete e.carMeta.bt; });
+      db.carMeta.bt = { mac: d.mac, name: d.name }; save(); natConfigure(); renderCarBt(); toast('Listo: ' + d.name + ' quedó vinculado a ' + carName(db.car) + '.');
+    } })).concat([{ label: 'Cancelar' }]));
 }
 $('#car-form').onsubmit = (e) => {
   e.preventDefault();

@@ -293,7 +293,10 @@ async function natRefresh(perms) {
 }
 function natConfigure() {
   const c = cfg();
-  nat('configure', { auto: !!c.on && (c.mode === 'auto' || c.mode === 'charging'), chargingOnly: c.mode === 'charging' }).catch(() => {});
+  // Bluetooth de cada auto (solo en este teléfono): { mac: clave del auto }
+  const btCars = {};
+  (typeof allCars === 'function' ? allCars() : []).forEach((e) => { if (e.carMeta && e.carMeta.bt && e.carMeta.bt.mac) btCars[e.carMeta.bt.mac] = e.carMeta.key; });
+  nat('configure', { auto: !!c.on && (c.mode === 'auto' || c.mode === 'charging'), chargingOnly: c.mode === 'charging', btCars }).catch(() => {});
 }
 // Permisos: ubicación + actividad + avisos; "todo el tiempo" y batería sin restricciones para el arranque automático
 async function natEnsurePerms(forAuto) {
@@ -332,7 +335,18 @@ async function natImport() {
     for (const n of (r.trips || [])) {
       if (!db.trips.some((x) => x.id === n.id || x.id.startsWith(n.id + '-'))) {
         const parts = splitNative(n);
-        for (const part of parts) { const t = await replayNative(part); if (t) { if (!db.trips.includes(t)) db.trips.push(t); toast(`Viaje guardado: ${fmt(t.km, 1)} km.`); } }
+        for (const part of parts) {
+          const t = await replayNative(part);
+          if (!t) continue;
+          if (!db.trips.includes(t)) db.trips.push(t);
+          // Grabado con el Bluetooth de un auto conectado: va directo a ese auto, sin preguntar
+          if (n.car) {
+            t.btCar = true;
+            const g = n.car !== db.carMeta.key && (db.garage || []).find((x) => x.carMeta.key === n.car);
+            if (g) moveTrip(t, g);
+            toast(`Viaje guardado en ${carName(g ? g.car : db.car)}: ${fmt(t.km, 1)} km.`);
+          } else toast(`Viaje guardado: ${fmt(t.km, 1)} km.`);
+        }
       }
       done.push(n.id);
     }
@@ -341,7 +355,7 @@ async function natImport() {
       db.trips.forEach((x, i) => { if (i >= 30 && x.track) { tripVsp(x); delete x.track; } });
       save(); if (typeof cloudSoon === 'function') cloudSoon();
       await nat('ack', { ids: done });
-      { const auto = db.trips.filter((x) => done.some((id) => x.id === id || x.id.startsWith(id + '-')) && x.mode === 'auto' && x.kind === 'auto')
+      { const auto = db.trips.filter((x) => done.some((id) => x.id === id || x.id.startsWith(id + '-')) && x.mode === 'auto' && x.kind === 'auto' && !x.btCar)
           .sort((a, b) => (a.start < b.start ? -1 : 1));
         if (auto.length) { askQueue = askQueue.concat(auto); setTimeout(nextAsk, 800); } }
       renderTabbars(); if (current === 'trips') renderTrips(); if (current === 'home') renderHome();

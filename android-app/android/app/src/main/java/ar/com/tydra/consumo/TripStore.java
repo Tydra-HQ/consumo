@@ -27,6 +27,10 @@ final class TripStore {
         prefs(c).edit().putBoolean("rec", true).putBoolean("manual", manual).putLong("startT", depT)
             .putLong("depT", depT).putString("depLat", Double.toString(depLat)).putString("depLon", Double.toString(depLon))
             .putFloat("km", 0f).putLong("lastT", 0).putString("lastLat", "").putString("lastLon", "").apply();
+        // Si el teléfono está conectado al Bluetooth de un auto vinculado, el viaje es de ese auto
+        SharedPreferences p = prefs(c);
+        boolean btNow = p.getBoolean("btOn", false) && System.currentTimeMillis() - p.getLong("btConnT", 0) < 12 * 3600_000L;
+        p.edit().putString("tripCar", btNow ? p.getString("btCar", "") : "").apply();
     }
 
     /** Agrega una lectura: [t ms, lat, lon, velocidad m/s (-1 si no hay), precisión m] */
@@ -78,6 +82,8 @@ final class TripStore {
                 String la = p.getString("depLat", "NaN"), lo = p.getString("depLon", "NaN");
                 if (!la.equals("NaN")) { dep.put("lat", Double.parseDouble(la)); dep.put("lon", Double.parseDouble(lo)); }
                 o.put("departure", dep);
+                String car = p.getString("tripCar", "");
+                if (!car.isEmpty()) o.put("car", car);
                 o.put("points", pts);
                 try (FileOutputStream out = new FileOutputStream(new File(dir(c, "done"), "n-" + startT + ".json"))) {
                     out.write(o.toString().getBytes(StandardCharsets.UTF_8));
