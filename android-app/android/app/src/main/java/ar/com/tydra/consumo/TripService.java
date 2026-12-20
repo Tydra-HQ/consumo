@@ -69,7 +69,8 @@ public class TripService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : null;
-        goForeground();
+        // Si Android no deja mostrar el servicio (por ejemplo, arrancado en segundo plano con ahorro de energía), no se cae la app
+        try { goForeground(); } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         if (ACTION_STOP.equals(action)) { finishAndStop(); return START_NOT_STICKY; }
         if (ACTION_BT_OFF.equals(action)) {
             if (!TripStore.isRecording(this)) { stopSelfNow(); return START_NOT_STICKY; }

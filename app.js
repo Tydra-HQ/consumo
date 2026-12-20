@@ -1274,9 +1274,15 @@ $('#file-import').onchange = async (e) => {
 const BACK = { step1: 'home', step3: 'step1', step2: 'step3', done: 'home', history: 'home', car: 'home', trips: 'home', trip: 'trips' };
 history.replaceState({ root: true }, '');
 history.pushState({ app: true }, '');
+// Atrás: cierra el panel abierto; desde cualquier otra pantalla vuelve al inicio; en el inicio sale de la app
+window.appBack = () => {
+  if (!$('#sheet-bg').classList.contains('hidden')) { closeSheet(); return 'ok'; }
+  if (document.getElementById('welcome') && current === 'home') return 'exit';
+  if (current !== 'home') { go('home'); return 'ok'; }
+  return 'exit';
+};
 window.addEventListener('popstate', () => {
-  if (!$('#sheet-bg').classList.contains('hidden')) { closeSheet(); history.pushState({ app: true }, ''); return; }
-  if (current !== 'home' && BACK[current]) { go(BACK[current]); history.pushState({ app: true }, ''); return; }
+  if (window.appBack() === 'ok') { history.pushState({ app: true }, ''); return; }
   history.back(); // en el inicio: salir de la app
 });
 
