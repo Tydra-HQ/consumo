@@ -83,10 +83,40 @@ public class TripService extends Service {
             TripStore.begin(this, intent.getBooleanExtra("manual", true), intent.getLongExtra("depT", System.currentTimeMillis()),
                 intent.getDoubleExtra("depLat", Double.NaN), intent.getDoubleExtra("depLon", Double.NaN));
         }
+        if (ACTION_START.equals(action) && !intent.getBooleanExtra("manual", true)) btReminder();
         if (!TripStore.isRecording(this)) { stopSelfNow(); return START_NOT_STICKY; }
         startedAt = startedAt == 0 ? System.currentTimeMillis() : startedAt;
         listen();
         return START_STICKY; // si Android lo cierra, lo vuelve a abrir y sigue el mismo viaje
+    }
+
+    // Viaje arrancado por movimiento con el Bluetooth apagado y algún auto vinculado: avisa (una vez por día)
+    private void btReminder() {
+        try {
+            android.content.SharedPreferences p = TripStore.prefs(this);
+            if (p.getString("btCars", "{}").length() < 5) return;           // ningún auto vinculado
+            if (System.currentTimeMillis() - p.getLong("btRemT", 0) < 20 * 3600_000L) return;
+            android.bluetooth.BluetoothManager bm = (android.bluetooth.BluetoothManager) getSystemService(BLUETOOTH_SERVICE);
+            android.bluetooth.BluetoothAdapter ad = bm != null ? bm.getAdapter() : null;
+            if (ad == null || ad.isEnabled()) return;
+            p.edit().putLong("btRemT", System.currentTimeMillis()).apply();
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            String chId = "bt_aviso";
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(chId) == null) {
+                NotificationChannel ch = new NotificationChannel(chId, "Avisos de Bluetooth", NotificationManager.IMPORTANCE_DEFAULT);
+                ch.setDescription("Avisa si el Bluetooth está apagado al empezar un viaje");
+                nm.createNotificationChannel(ch);
+            }
+            PendingIntent open = PendingIntent.getActivity(this, 3,
+                new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            nm.notify(NOTIF_ID + 1, new NotificationCompat.Builder(this, chId)
+                .setSmallIcon(R.drawable.ic_trip).setColor(0xFF0B6E5A)
+                .setContentTitle("Bluetooth apagado")
+                .setContentText("Prendelo para que el próximo viaje arranque apenas subís al auto.")
+                .setStyle(new NotificationCompat.BigTextStyle().bigText("El viaje se está registrando igual. Prendé el Bluetooth para que el próximo arranque apenas el teléfono se conecte al auto, desde el principio."))
+                .setContentIntent(open).setAutoCancel(true).build());
+        } catch (Exception ignored) {}
     }
 
     private void goForeground() {
