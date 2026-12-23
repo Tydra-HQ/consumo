@@ -136,6 +136,7 @@ public class TripRecorderPlugin extends Plugin {
         r.put("devices", list);
         SharedPreferences p = TripStore.prefs(ctx());
         r.put("btOn", p.getBoolean("btOn", false)); r.put("btCar", p.getString("btCar", ""));
+        r.put("btLast", p.getString("btLastEv", ""));
         call.resolve(r);
     }
     @PluginMethod public void askBt(PluginCall call) {

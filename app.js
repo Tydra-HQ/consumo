@@ -1152,6 +1152,15 @@ function renderCarBt() {
     <div class="row gap8"><button class="btn2" id="bt-pick" style="height:40px;padding:0 14px">${bt ? 'Cambiar' : 'Elegir Bluetooth'}</button>
     ${bt ? '<button class="link xs" id="bt-off">Quitar</button>' : ''}</div>`;
   $('#bt-pick').onclick = pickCarBt;
+  // Diagnóstico: última conexión de Bluetooth que vio la app
+  nat('btDevices').then((r) => {
+    if (!r || !r.perm || !document.getElementById('car-bt')) return;
+    const [ev, name, car, t] = (r.btLast || '').split('|');
+    const p = document.createElement('span'); p.className = 'xs muted';
+    p.textContent = t ? `Último Bluetooth detectado: ${name} (${ev === 'on' ? 'conectado' : 'desconectado'}) el ${shortDate(new Date(+t).toISOString())} a las ${hhmm(new Date(+t))}${car ? '' : ' · no está vinculado a ningún auto'}.`
+      : 'Todavía no se detectó ninguna conexión de Bluetooth.';
+    box.appendChild(p);
+  }).catch(() => {});
   if ($('#bt-off')) $('#bt-off').onclick = () => { delete db.carMeta.bt; save(); natConfigure(); renderCarBt(); };
 }
 async function pickCarBt() {

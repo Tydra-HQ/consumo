@@ -594,7 +594,13 @@ const T = [
   ["Viaje guardado en {}: # km.", "Trip saved to {}: # km.", "Viagem salva em {}: # km.", "Trajet enregistré pour {} : # km.", "Viaggio salvato su {}: # km.", "Fahrt bei {} gespeichert: # km."],
   ["1 viaje nuevo guardado en {}.", "1 new trip saved to {}.", "1 viagem nova salva em {}.", "1 nouveau trajet enregistré pour {}.", "1 nuovo viaggio salvato su {}.", "1 neue Fahrt bei {} gespeichert."],
   ["# viajes nuevos guardados en {}.", "# new trips saved to {}.", "# viagens novas salvas em {}.", "# nouveaux trajets enregistrés pour {}.", "# nuovi viaggi salvati su {}.", "# neue Fahrten bei {} gespeichert."],
-  ["¿Otro auto?", "Another car?", "Outro carro?", "Une autre voiture ?", "Un’altra auto?", "Anderes Auto?"]
+  ["¿Otro auto?", "Another car?", "Outro carro?", "Une autre voiture ?", "Un’altra auto?", "Anderes Auto?"],
+  ["Comprobando si hay un viaje en curso…", "Checking for a trip in progress…", "Verificando se há uma viagem em andamento…", "Vérification d’un trajet en cours…", "Verifica di un viaggio in corso…", "Prüfe, ob eine Fahrt läuft…"],
+  ["Último Bluetooth detectado: {} ({}) el {} a las {}.", "Last Bluetooth seen: {} ({}) on {} at {}.", "Último Bluetooth detectado: {} ({}) em {} às {}.", "Dernier Bluetooth détecté : {} ({}) le {} à {}.", "Ultimo Bluetooth rilevato: {} ({}) il {} alle {}.", "Zuletzt erkanntes Bluetooth: {} ({}) am {} um {}."],
+  ["Último Bluetooth detectado: {} ({}) el {} a las {} · no está vinculado a ningún auto.", "Last Bluetooth seen: {} ({}) on {} at {} · not linked to any car.", "Último Bluetooth detectado: {} ({}) em {} às {} · não está vinculado a nenhum carro.", "Dernier Bluetooth détecté : {} ({}) le {} à {} · associé à aucune voiture.", "Ultimo Bluetooth rilevato: {} ({}) il {} alle {} · non collegato a nessuna auto.", "Zuletzt erkanntes Bluetooth: {} ({}) am {} um {} · mit keinem Auto verbunden."],
+  ["Todavía no se detectó ninguna conexión de Bluetooth.", "No Bluetooth connection detected yet.", "Ainda não foi detectada nenhuma conexão Bluetooth.", "Aucune connexion Bluetooth détectée pour l’instant.", "Nessuna connessione Bluetooth rilevata finora.", "Noch keine Bluetooth-Verbindung erkannt."],
+  ["conectado", "connected", "conectado", "connecté", "connesso", "verbunden"],
+  ["desconectado", "disconnected", "desconectado", "déconnecté", "disconnesso", "getrennt"]
 ];
 
 /* ---------- Motor ---------- */

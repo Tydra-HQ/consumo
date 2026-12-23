@@ -275,7 +275,10 @@ let natStat = null, natPerm = null, natBusy = false, natNewer = false;
 function natInit() {
   natRefresh();
   setInterval(() => { if (document.visibilityState === 'visible') natRefresh(); }, 5000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') natRefresh(true); });
+  // Al volver a la app, el estado anterior puede ser viejo: se muestra "comprobando" hasta tener el actual
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { natStat = null; if (current === 'home') renderTripChip(); natRefresh(true); }
+  });
   // ¿Hay una versión nueva del APK?
   Promise.all([nat('info'), fetch('android-app/version.json', { cache: 'no-store' }).then((r) => r.json())])
     .then(([i, v]) => { natNewer = v.code > (i.versionCode || 0); if (natNewer) { toast('Hay una versión nueva de la app Android. Bajala desde Mis autos.'); renderTripSettings(); } })
@@ -439,6 +442,7 @@ function renderNativeChip(el, c) {
     el.parentNode.insertBefore(b, el);
   }
   const st = natStat;
+  if (!st) { el.innerHTML = '<div class="trip-live" style="opacity:.7"><span class="grow small muted">Comprobando si hay un viaje en curso…</span></div>'; return; }
   if (st && st.recording) {
     const min = Math.max(0, Math.round((Date.now() - st.startT) / 60000));
     el.innerHTML = `<div class="trip-live"><span class="live-dot"></span><span class="grow col gap2"><span>Viaje en curso · <span>${fmt(st.km, 1)} km</span> · <span>${min} min</span></span><span class="xs muted">Sigue registrando aunque bloquees el teléfono</span></span><button class="btn2" id="trip-stop" style="height:40px;padding:0 14px">Terminar</button></div>`;

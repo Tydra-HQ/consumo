@@ -20,9 +20,13 @@ public class BtWatch extends BroadcastReceiver {
         if (d == null) return;
         String mac; try { mac = d.getAddress(); } catch (SecurityException e) { return; }
         String car = carFor(c, mac);
-        if (car.isEmpty()) return;
         SharedPreferences p = TripStore.prefs(c);
         long now = System.currentTimeMillis();
+        // Diagnóstico: último evento de Bluetooth que vio la app (se muestra en Mi auto)
+        String name = ""; try { name = d.getName(); } catch (SecurityException ignored) {}
+        boolean on = BluetoothDevice.ACTION_ACL_CONNECTED.equals(intent.getAction());
+        p.edit().putString("btLastEv", (on ? "on" : "off") + "|" + (name == null ? mac : name) + "|" + car + "|" + now).apply();
+        if (car.isEmpty()) return;
         if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(intent.getAction())) {
             p.edit().putString("btCar", car).putLong("btConnT", now).putBoolean("btOn", true).apply();
             TripStore.clearStale(c);
