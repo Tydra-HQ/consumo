@@ -591,7 +591,10 @@ const T = [
   ["¿Cuál es el Bluetooth de {}?", "Which is the Bluetooth of {}?", "Qual é o Bluetooth de {}?", "Quel est le Bluetooth de {} ?", "Qual è il Bluetooth di {}?", "Welches ist das Bluetooth von {}?"],
   ["Son los dispositivos vinculados a este teléfono.", "These are the devices paired with this phone.", "São os dispositivos pareados com este celular.", "Ce sont les appareils associés à ce téléphone.", "Sono i dispositivi associati a questo telefono.", "Das sind die mit diesem Handy gekoppelten Geräte."],
   ["Listo: {} quedó vinculado a {}.", "Done: {} is now linked to {}.", "Pronto: {} ficou vinculado a {}.", "C’est fait : {} est associé à {}.", "Fatto: {} è collegato a {}.", "Fertig: {} ist jetzt mit {} verbunden."],
-  ["Viaje guardado en {}: # km.", "Trip saved to {}: # km.", "Viagem salva em {}: # km.", "Trajet enregistré pour {} : # km.", "Viaggio salvato su {}: # km.", "Fahrt bei {} gespeichert: # km."]
+  ["Viaje guardado en {}: # km.", "Trip saved to {}: # km.", "Viagem salva em {}: # km.", "Trajet enregistré pour {} : # km.", "Viaggio salvato su {}: # km.", "Fahrt bei {} gespeichert: # km."],
+  ["1 viaje nuevo guardado en {}.", "1 new trip saved to {}.", "1 viagem nova salva em {}.", "1 nouveau trajet enregistré pour {}.", "1 nuovo viaggio salvato su {}.", "1 neue Fahrt bei {} gespeichert."],
+  ["# viajes nuevos guardados en {}.", "# new trips saved to {}.", "# viagens novas salvas em {}.", "# nouveaux trajets enregistrés pour {}.", "# nuovi viaggi salvati su {}.", "# neue Fahrten bei {} gespeichert."],
+  ["¿Otro auto?", "Another car?", "Outro carro?", "Une autre voiture ?", "Un’altra auto?", "Anderes Auto?"]
 ];
 
 /* ---------- Motor ---------- */

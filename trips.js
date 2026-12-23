@@ -357,7 +357,11 @@ async function natImport() {
       await nat('ack', { ids: done });
       { const auto = db.trips.filter((x) => done.some((id) => x.id === id || x.id.startsWith(id + '-')) && x.mode === 'auto' && x.kind === 'auto' && !x.btCar)
           .sort((a, b) => (a.start < b.start ? -1 : 1));
-        if (auto.length) { askQueue = askQueue.concat(auto); setTimeout(nextAsk, 800); } }
+        // No se pregunta cada vez: se guarda en el auto activo y el inicio muestra un aviso chico para cambiarlo si fue otro
+        if (auto.length) {
+          const prev = db.tripNote && Date.now() - db.tripNote.t < 864e5 ? db.tripNote.ids : [];
+          db.tripNote = { t: Date.now(), ids: prev.concat(auto.map((x) => x.id)) }; save();
+        } }
       renderTabbars(); if (current === 'trips') renderTrips(); if (current === 'home') renderHome();
     }
   } catch (e) { /* se reintenta en la próxima actualización */ } finally { natBusy = false; }
@@ -785,8 +789,19 @@ function renderHomeTrips() {
     return false;
   }
   const list = db.trips.slice(0, 3);
-  box.innerHTML = `<div class="row between baseline"><h2 class="h2">Últimos viajes</h2>${db.trips.length ? '<button class="link" data-go="trips">Ver todo</button>' : ''}</div>` +
+  // Aviso de viajes nuevos guardados en el auto activo (por si fue otro auto)
+  const note = db.tripNote && Date.now() - db.tripNote.t < 864e5 ? db.trips.filter((t) => db.tripNote.ids.includes(t.id)) : [];
+  if (db.tripNote && !note.length) { delete db.tripNote; save(); }
+  const noteHtml = note.length ? `<div class="card row center gap10" id="trip-note" style="padding:10px 14px">
+      <span class="grow small">${note.length === 1 ? '1 viaje nuevo guardado en' : note.length + ' viajes nuevos guardados en'} ${esc(carName(db.car))}.</span>
+      <button class="link small" id="trip-note-other">¿Otro auto?</button>
+      <button class="link" id="trip-note-x" aria-label="Cerrar" style="padding:0 4px">✕</button></div>` : '';
+  box.innerHTML = noteHtml + `<div class="row between baseline"><h2 class="h2">Últimos viajes</h2>${db.trips.length ? '<button class="link" data-go="trips">Ver todo</button>' : ''}</div>` +
     (list.length ? `<div class="card trows">${list.map((t) => tripRow(t)).join('')}</div>` : '<div class="empty">Todavía no hay viajes registrados.</div>');
+  if (note.length) {
+    $('#trip-note-x').onclick = () => { delete db.tripNote; save(); renderHome(); };
+    $('#trip-note-other').onclick = () => { delete db.tripNote; save(); askQueue = askQueue.concat(note.slice().reverse()); nextAsk(); };
+  }
   bindTripRows(box);
   const vt = box.querySelector('[data-go]'); if (vt) vt.onclick = () => { tripSrc = 'car'; go('trips'); };
   return true;

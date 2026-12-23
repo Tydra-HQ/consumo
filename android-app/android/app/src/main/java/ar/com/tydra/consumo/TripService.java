@@ -74,8 +74,8 @@ public class TripService extends Service {
         if (ACTION_STOP.equals(action)) { finishAndStop(); return START_NOT_STICKY; }
         if (ACTION_BT_OFF.equals(action)) {
             if (!TripStore.isRecording(this)) { stopSelfNow(); return START_NOT_STICKY; }
-            btOff = true;
-            if (stoppedSince > 0) { finishAndStop(); return START_NOT_STICKY; } // ya estaba parado: se bajó del auto
+            // Se desconectó el Bluetooth del auto: no se corta enseguida (puede ser un corte de un segundo);
+            // el viaje termina como siempre, después de unos minutos detenido
             return START_STICKY;
         }
         if (ACTION_START.equals(action)) btOff = false;
@@ -108,6 +108,7 @@ public class TripService extends Service {
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_trip)
+            .setColor(0xFF0B6E5A) // verde del ícono de la app
             .setContentTitle("Registrando viaje")
             .setContentText(String.format(java.util.Locale.getDefault(), "%.1f km · Mi Consumo", km))
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
@@ -145,7 +146,7 @@ public class TripService extends Service {
         float avg = recent.isEmpty() ? -1 : sum / recent.size();
         if (avg >= 0 && avg < SLOW_AVG) { if (stoppedSince == 0) stoppedSince = now; }
         else if (avg >= SLOW_AVG) { stoppedSince = 0; moved = true; }
-        if (stoppedSince > 0 && now - stoppedSince > (btOff ? END_BT_OFF : manual ? END_MANUAL : END_AFTER_STOP)) { finishAndStop(); return; }
+        if (stoppedSince > 0 && now - stoppedSince > (manual ? END_MANUAL : END_AFTER_STOP)) { finishAndStop(); return; }
         if (!manual && !moved && System.currentTimeMillis() - startedAt > NO_MOVE_START) { finishAndStop(); return; }
         if (now - lastNotif > 15_000) {
             lastNotif = now;
